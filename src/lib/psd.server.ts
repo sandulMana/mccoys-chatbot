@@ -92,7 +92,7 @@ export function pngToPsd(png: Uint8Array): Uint8Array {
     a[i] = channels === 4 ? sample(o + 3) : channels === 2 ? sample(o + 1) : 255;
   }
 
-  // Layer record: one full-size layer holding the flyer.
+  // Layer record: one full-size layer holding the design.
   const layer = new ByteWriter();
   layer.i32(0);
   layer.i32(0);
@@ -112,7 +112,7 @@ export function pngToPsd(png: Uint8Array): Uint8Array {
   const extra = new ByteWriter();
   extra.u32(0); // no layer mask
   extra.u32(0); // default blending ranges
-  extra.pascal("Flyer", 4); // layer name
+  extra.pascal("Design", 4); // layer name
   layer.u32(extra.length);
   layer.bytes(extra.result());
   for (const plane of [r, g, b, a]) {

@@ -43,17 +43,17 @@ export async function sendMarketingEmail(e: MarketingEmail) {
     ["Where it will be used", e.uses || "Not specified"],
   ];
   const html = `
-    <p>A store manager sent a flyer for Marketing review. Reply to this email to respond to them directly.</p>
+    <p>A store manager sent a design for Marketing review. Reply to this email to respond to them directly.</p>
     <table cellpadding="6" style="border-collapse:collapse">
       ${rows.map(([k, v]) => `<tr><td><strong>${escapeHtml(k)}</strong></td><td>${escapeHtml(v)}</td></tr>`).join("")}
     </table>
-    <p>The flyer is attached as a PNG with an editable Photoshop file${e.imageUrl ? `, or <a href="${escapeHtml(e.imageUrl)}">view the PNG here</a> (link expires in 7 days)` : ""}.</p>`;
+    <p>The design is attached as a PNG with an editable Photoshop file${e.imageUrl ? `, or <a href="${escapeHtml(e.imageUrl)}">view the PNG here</a> (link expires in 7 days)` : ""}.</p>`;
   const text = [
-    "A store manager sent a flyer for Marketing review. Reply to this email to respond to them directly.",
+    "A store manager sent a design for Marketing review. Reply to this email to respond to them directly.",
     "",
     ...rows.map(([k, v]) => `${k}: ${v}`),
     "",
-    "The flyer is attached as a PNG and an editable Photoshop file.",
+    "The design is attached as a PNG and an editable Photoshop file.",
   ].join("\n");
 
   const res = await fetch(`${GATEWAY_URL}/emails`, {
@@ -67,7 +67,7 @@ export async function sendMarketingEmail(e: MarketingEmail) {
       from: `"${fromName}" <${fromAddress}>`,
       to: [e.to],
       reply_to: e.senderEmail,
-      subject: `Flyer for review: ${e.designTitle} (v${e.versionNumber})`,
+      subject: `Design for review: ${e.designTitle} (v${e.versionNumber})`,
       html,
       text,
       attachments: [

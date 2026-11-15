@@ -32,9 +32,9 @@ export const Route = createFileRoute("/_authenticated/studio")({
   head: () => ({
     meta: [
       { title: "Brand Studio · McCoy's" },
-      { name: "description", content: "Your McCoy's flyer designs." },
+      { name: "description", content: "Your McCoy's designs." },
       { property: "og:title", content: "Brand Studio · McCoy's" },
-      { property: "og:description", content: "Your McCoy's flyer designs." },
+      { property: "og:description", content: "Your McCoy's designs." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -238,7 +238,7 @@ function StudioLayout() {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete “{deleting?.title}”?</AlertDialogTitle>
             <AlertDialogDescription>
-              This permanently deletes the chat, its flyer versions, and files. This cannot be undone.
+              This permanently deletes the chat, its design versions, and files. This cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

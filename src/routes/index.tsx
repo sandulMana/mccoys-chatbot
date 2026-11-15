@@ -6,9 +6,9 @@ export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
       { title: "McCoy's Brand Studio" },
-      { name: "description", content: "Describe your promo and get an on-brand McCoy's flyer." },
+      { name: "description", content: "Describe your promo and get an on-brand McCoy's design." },
       { property: "og:title", content: "McCoy's Brand Studio" },
-      { property: "og:description", content: "Describe your promo and get an on-brand McCoy's flyer." },
+      { property: "og:description", content: "Describe your promo and get an on-brand McCoy's design." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

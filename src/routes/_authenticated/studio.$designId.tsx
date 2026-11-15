@@ -13,10 +13,10 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 
 export const Route = createFileRoute("/_authenticated/studio/$designId")({
   head: () => ({ meta: [
-    { title: "Edit flyer · McCoy's Brand Studio" },
-    { name: "description", content: "Review and refine your McCoy's flyer designs." },
-    { property: "og:title", content: "Edit flyer · McCoy's Brand Studio" },
-    { property: "og:description", content: "Review and refine your McCoy's flyer designs." },
+    { title: "Edit design · McCoy's Brand Studio" },
+    { name: "description", content: "Review and refine your McCoy's designs." },
+    { property: "og:title", content: "Edit design · McCoy's Brand Studio" },
+    { property: "og:description", content: "Review and refine your McCoy's designs." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary_large_image" },
   ] }),
@@ -155,7 +155,7 @@ function DesignPage() {
                       <span className="h-8 w-8 rounded bg-primary" />
                       <span>
                         <span className="block font-semibold">
-                          Flyer v{m.version_number}
+                          Design v{m.version_number}
                           {m.version_number === latest?.version_number ? " · Current" : ""}
                         </span>
                         <span className="text-xs text-muted-foreground">Letter · 8.5 × 11 in</span>
@@ -170,7 +170,7 @@ function DesignPage() {
             <div className="flex gap-3">
               <AgentAvatar />
               <div className="flex items-center gap-2 rounded-2xl border bg-card px-5 py-3 text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" /> Designing your on-brand flyer… this can take a minute.
+                <Loader2 className="h-4 w-4 animate-spin" /> Creating your on-brand design… this can take a minute.
               </div>
             </div>
           )}
@@ -183,7 +183,7 @@ function DesignPage() {
             <div className="flex items-center gap-3 rounded-xl border border-success bg-success-soft px-5 py-4">
               <CheckCircle2 className="h-7 w-7 text-success" />
               <div>
-                <div className="font-semibold">Flyer v{latest?.version_number} sent to McCoy's Marketing Team</div>
+                <div className="font-semibold">Design v{latest?.version_number} sent to McCoy's Marketing Team</div>
                 <div className="text-sm text-muted-foreground">
                   {new Date(design.sent_at).toLocaleString()} · Marketing dashboard
                 </div>
@@ -224,10 +224,10 @@ function DesignPage() {
         </div>
         <div className="grid aspect-[2/3] shrink-0 place-items-center overflow-hidden rounded-xl bg-muted">
           {current?.url ? (
-            <img src={current.url} alt={`Flyer v${current.version_number}`} className="h-full w-full object-contain" />
+            <img src={current.url} alt={`Design v${current.version_number}`} className="h-full w-full object-contain" />
           ) : (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              {busy && <Loader2 className="h-4 w-4 animate-spin" />} {busy ? "Generating…" : "No flyer yet"}
+              {busy && <Loader2 className="h-4 w-4 animate-spin" />} {busy ? "Generating…" : "No design yet"}
             </div>
           )}
         </div>

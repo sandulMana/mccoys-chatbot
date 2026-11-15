@@ -11,9 +11,9 @@ import { BrandKit } from "@/components/BrandKit";
 export const Route = createFileRoute("/_authenticated/studio/")({
   head: () => ({ meta: [
     { title: "New design · McCoy's Brand Studio" },
-    { name: "description", content: "Create a new McCoy's marketing flyer." },
+    { name: "description", content: "Create a new McCoy's marketing design." },
     { property: "og:title", content: "New design · McCoy's Brand Studio" },
-    { property: "og:description", content: "Create a new McCoy's marketing flyer." },
+    { property: "og:description", content: "Create a new McCoy's marketing design." },
     { property: "og:type", content: "website" },
     { name: "twitter:card", content: "summary_large_image" },
   ] }),
@@ -47,7 +47,7 @@ function NewDesign() {
         <div className="grid aspect-[3/4] place-items-center rounded-xl border-2 border-dashed bg-background text-center">
           <div>
             <FileText className="mx-auto h-10 w-10 text-muted-foreground" />
-            <div className="mt-3 font-semibold">Your flyer will appear here</div>
+            <div className="mt-3 font-semibold">Your design will appear here</div>
             <div className="text-sm text-muted-foreground">Every version is checked against the brand kit below.</div>
           </div>
         </div>

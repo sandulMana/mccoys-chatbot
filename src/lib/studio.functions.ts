@@ -117,7 +117,7 @@ export const addPrompt = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
-/** Generates the next flyer version from the conversation so far. */
+/** Generates the next design version from the conversation so far. */
 export const generateVersion = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { designId: string }) => z.object({ designId: z.string().uuid() }).parse(d))
@@ -176,7 +176,7 @@ export const sendToMarketing = createServerFn({ method: "POST" })
       .from("design_versions").select("id,version_number,image_path,checks").eq("design_id", data.designId)
       .order("version_number", { ascending: false }).limit(1).maybeSingle();
     if (le) throw new Error(le.message);
-    if (!latest) throw new Error("Generate a flyer before sending it to Marketing.");
+    if (!latest) throw new Error("Generate a design before sending it to Marketing.");
 
     const file = await supabase.storage.from("flyers").download(latest.image_path);
     if (file.error) throw new Error(file.error.message);

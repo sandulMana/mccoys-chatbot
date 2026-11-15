@@ -93,7 +93,7 @@ function AuthPage() {
         <img src="/mccoys-logo.png" alt="McCoy's Building Supply" className="mx-auto h-16 w-32 object-contain" />
         <h1 className="mt-4 text-center text-4xl text-primary">Brand Studio</h1>
         <p className="mb-6 text-center text-sm text-muted-foreground">
-          {mode === "in" ? "Sign in to create on-brand flyers." : mode === "reset" ? "Reset your account password." : "Create your manager account."}
+          {mode === "in" ? "Sign in to create on-brand designs." : mode === "reset" ? "Reset your account password." : "Create your manager account."}
         </p>
         {error && <p role="alert" className="mb-4 text-sm text-destructive">{error}</p>}
         {notice && <p role="status" className="mb-4 text-sm text-primary">{notice}</p>}
