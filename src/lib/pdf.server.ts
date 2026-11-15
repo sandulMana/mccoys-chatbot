@@ -30,7 +30,8 @@ export async function pngToPdf(png: Uint8Array): Promise<Uint8Array> {
   const rgbZ = await deflate(rgb);
   const alphaZ = hasAlpha ? await deflate(alpha) : null;
 
-  const scale = 792 / Math.max(width, height);
+  // Deliverables are specified at 300 ppi, so 1 px = 72/300 pt (1500 px square -> 5 in / 360 pt).
+  const scale = 72 / 300;
   const pw = +(width * scale).toFixed(2);
   const ph = +(height * scale).toFixed(2);
   const content = new TextEncoder().encode(`q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q`);

@@ -132,13 +132,13 @@ export function pngToPsd(png: Uint8Array): Uint8Array {
   layerAndMask.padTo(2);
 
   const resources = new ByteWriter();
-  // ResolutionInfo (0x03ED): 72 dpi so the file opens at a sensible print size.
+  // ResolutionInfo (0x03ED): 300 ppi, matching the deliverable specs (e.g. 1500 px = 5 in).
   resources.ascii("8BIM");
   resources.u16(0x03ed);
   resources.pascal("", 2);
   resources.u32(16);
   for (const _unit of [0, 1]) {
-    resources.u32(72 << 16); // fixed-point 72.0
+    resources.u32(300 << 16); // fixed-point 300.0
     resources.u16(1);
     resources.u16(1);
   }

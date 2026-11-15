@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { validateReviewFile } from './marketing-rules';
+import { readDeliverable, formatById } from './deliverables';
 
 export const listMarketing = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const { data, error } = await context.supabase.from('marketing_submissions').select('*').order('submitted_at', { ascending: false });
@@ -69,10 +70,24 @@ export const uploadMarketingRevision = createServerFn({ method: 'POST' }).middle
     if (!(pngFile instanceof Blob)) throw new Error('Select a PNG or PDF file.');
     const pngBytes = new Uint8Array(await pngFile.arrayBuffer());
     validateReviewFile(pngBytes, 'png');
+    // Keep the edited file at the deliverable's exact pixel size so PNG/PSD/PDF match the spec.
+    let finalPng = pngBytes;
+    const { data: first } = await context.supabase.from('design_messages').select('content').eq('design_id', row.design_id).order('created_at').limit(1).maybeSingle();
+    const request = readDeliverable(first?.content);
+    if (request) {
+      const format = formatById(request.formatId);
+      const { decode } = await import('fast-png');
+      const img = decode(pngBytes);
+      if (img.width !== format.width || img.height !== format.height) {
+        if (Math.abs(img.width / img.height - format.width / format.height) > 0.01) throw new Error(`${format.name} must be ${format.width} × ${format.height} px (${format.size}). Your file is ${img.width} × ${img.height} px.`);
+        const { fitDeliverableImage } = await import('./deliverable-image.server');
+        finalPng = fitDeliverableImage(pngBytes, format.width, format.height);
+      }
+    }
     const { pngToPsd } = await import('./psd.server');
-    const psdBytes = pngToPsd(pngBytes);
+    const psdBytes = pngToPsd(finalPng);
     const paths: Record<'png' | 'psd', string> = { png: '', psd: '' };
-    for (const [kind, bytes] of [['png', pngBytes], ['psd', psdBytes]] as const) {
+    for (const [kind, bytes] of [['png', finalPng], ['psd', psdBytes]] as const) {
       paths[kind] = `marketing/${context.userId}/${id}/${crypto.randomUUID()}.${kind}`;
       const { error: uploadError } = await context.supabase.storage.from('flyers').upload(paths[kind], bytes, { contentType: kind === 'png' ? 'image/png' : 'image/vnd.adobe.photoshop' });
       if (uploadError) throw new Error(uploadError.message);
