@@ -1,3 +1,9 @@
+# Deliverable format selection
+- [ ] Add six formats and the guide's required, optional, and conditional fields.
+- [ ] Carry format and submitted fields into generation and retain the fixed output size.
+- [ ] Test field rules and verify the signed-in creation flow.
+- [ ] Connect store and SKU autofill when an authoritative directory/catalog is supplied.
+
 # Marketing design review
 - [ ] Add shared submitted-design inbox, approval, change requests, archive, edited uploads, and audit history.
 - [ ] Preserve PNG/PSD email attachments and expose both files to the team.

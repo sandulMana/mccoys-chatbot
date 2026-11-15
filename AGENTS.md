@@ -15,3 +15,5 @@
 - Marketing review uses immutable submission copies separate from studio versions so team edits and retention never delete a manager's original design.
 - Marketing operations require server-validated signed-in sessions and shared submission RLS; never use client-side role checks as authorization.
 - Approval retention is enforced by a database trigger and files are purged through the Storage API before deleting the submission so failures remain retryable.
+- Deliverable formats, allowed fields, and validation share a browser-safe module; structured requests persist in the first design message so generation and version labels retain the original template without schema duplication.
+- Generate near the fixed template ratio through the AI Gateway SDK and resize to exact output pixels with pure-JS PNG processing; native image dependencies cannot run in the deployed runtime.

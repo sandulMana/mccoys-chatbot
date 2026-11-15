@@ -4,7 +4,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { FileText } from "lucide-react";
 import { createDesign } from "@/lib/studio.functions";
-import { Composer } from "@/components/Composer";
+import { DeliverableForm } from "@/components/DeliverableForm";
+import type { DeliverableInput } from "@/lib/deliverables";
 import { BrandKit } from "@/components/BrandKit";
 
 export const Route = createFileRoute("/_authenticated/studio/")({
@@ -19,22 +20,15 @@ export const Route = createFileRoute("/_authenticated/studio/")({
   component: NewDesign,
 });
 
-const IDEAS = [
-  { t: "Sale Flyer", p: "20% off cedar pickets this weekend at our Round Rock store" },
-  { t: "Event Announcement", p: "Contractor Night — free breakfast tacos, Thursday 6:30am" },
-  { t: "Now Hiring Poster", p: "Hiring yard crew and drivers, apply at the service desk" },
-  { t: "Store Hours Notice", p: "Holiday hours for Thanksgiving week" },
-];
-
 function NewDesign() {
   const create = useServerFn(createDesign);
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
 
-  async function start(prompt: string) {
+  async function start(deliverable: DeliverableInput) {
     setBusy(true);
     try {
-      const { id } = await create({ data: { prompt } });
+      const { id } = await create({ data: { deliverable } });
       navigate({ to: "/studio/$designId", params: { designId: id } });
     } catch (e: any) {
       toast.error(e.message);
@@ -44,33 +38,11 @@ function NewDesign() {
 
   return (
     <>
-      <section className="flex flex-1 flex-col items-center justify-center overflow-y-auto px-8 py-10">
-        <img src="/mccoys-logo.png" alt="McCoy's Building Supply" className="h-20 w-40 object-contain" />
-        <h1 className="mt-6 text-center text-6xl text-primary">What are we building today?</h1>
-        <p className="mt-3 max-w-lg text-center text-muted-foreground">
-          Describe your promo and I'll design an on-brand flyer. Logo, colors, and fonts follow McCoy's guidelines automatically.
-        </p>
-        <div className="mt-8 grid w-full max-w-3xl grid-cols-2 gap-4">
-          {IDEAS.map((i) => (
-            <button
-              key={i.t}
-              disabled={busy}
-              onClick={() => start(`${i.t}: ${i.p}`)}
-              className="rounded-xl border bg-card p-4 text-left transition hover:border-primary hover:shadow-md"
-            >
-              <div className="flex items-center gap-2 font-semibold text-primary">
-                <span className="h-4 w-1 rounded bg-secondary" />
-                {i.t}
-              </div>
-              <div className="mt-1 text-sm text-muted-foreground">“{i.p}”</div>
-            </button>
-          ))}
-        </div>
-        <div className="mt-8 w-full max-w-3xl">
-          <Composer onSend={start} disabled={busy} placeholder="e.g. Fall fence sale flyer, 20% off cedar pickets, Oct 18–27…" />
-        </div>
+      <section className="flex min-w-0 flex-1 flex-col items-center overflow-y-auto px-5 py-8 lg:px-8">
+        <div className="mb-7 w-full max-w-3xl"><h1 className="text-4xl text-primary">New Design</h1></div>
+        <DeliverableForm busy={busy} onCreate={start} />
       </section>
-      <aside className="w-[26rem] shrink-0 space-y-5 overflow-y-auto border-l bg-card p-6">
+      <aside className="hidden w-80 shrink-0 space-y-5 overflow-y-auto border-l bg-card p-6 xl:block">
         <h2 className="text-3xl text-primary">Live preview</h2>
         <div className="grid aspect-[3/4] place-items-center rounded-xl border-2 border-dashed bg-background text-center">
           <div>

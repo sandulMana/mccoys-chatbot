@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { serializeDeliverable, validateDeliverable, readDeliverable, describeDeliverable, formatById, type DeliverableInput } from './deliverables';
 
 
 async function signed(supabase: any, path: string) {
@@ -91,14 +92,14 @@ export const getDesign = createServerFn({ method: "GET" })
 
 export const createDesign = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { prompt: string }) => z.object({ prompt: z.string().trim().min(1).max(2000) }).parse(d))
+  .inputValidator((d: { deliverable: DeliverableInput }) => ({ deliverable: validateDeliverable(d.deliverable) }))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
     const { data: design, error } = await supabase
-      .from("designs").insert({ user_id: userId, title: data.prompt.slice(0, 60) }).select("id").single();
+      .from("designs").insert({ user_id: userId, title: data.deliverable.headline.slice(0, 120) }).select("id").single();
     if (error) throw new Error(error.message);
     const { error: e2 } = await supabase
-      .from("design_messages").insert({ design_id: design.id, user_id: userId, role: "user", content: data.prompt });
+      .from("design_messages").insert({ design_id: design.id, user_id: userId, role: "user", content: serializeDeliverable(data.deliverable) });
     if (e2) throw new Error(e2.message);
     return { id: design.id as string };
   });
@@ -122,22 +123,21 @@ export const generateVersion = createServerFn({ method: "POST" })
   .inputValidator((d: { designId: string }) => z.object({ designId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
-    const apiKey = process.env["LOVABLE_API_KEY"];
-    if (!apiKey) throw new Error("AI is not configured.");
     const { planFlyer, renderFlyer } = await import("./ai.server");
 
     const { data: msgs, error } = await supabase
       .from("design_messages").select("role,content").eq("design_id", data.designId).order("created_at");
     if (error) throw new Error(error.message);
-    if (!msgs?.length || msgs[msgs.length - 1]!.role !== "user") return { skipped: true };
-
-    const plan = await planFlyer(apiKey, msgs.map((m: any) => ({ role: m.role, content: m.content })));
+    if (!msgs?.length || msgs.at(-1)?.role !== "user") return { skipped: true };
+    const deliverable = readDeliverable(msgs[0]?.content);
+    const format = deliverable ? formatById(deliverable.formatId) : undefined;
+    const plan = await planFlyer(msgs.map((m: any) => ({ role: m.role, content: readDeliverable(m.content) ? describeDeliverable(readDeliverable(m.content) as DeliverableInput) : m.content })), format);
 
     const origin = new URL(getRequest().url).origin;
     const logoRes = await fetch(`${origin}/mccoys-logo.png`);
     if (!logoRes.ok) throw new Error("Logo file missing");
     const logo = new Blob([await logoRes.arrayBuffer()], { type: "image/png" });
-    const bytes = await renderFlyer(apiKey, plan.image_prompt, logo);
+    const bytes = await renderFlyer(plan.image_prompt, logo, format);
 
     const { count } = await supabase
       .from("design_versions").select("id", { count: "exact", head: true }).eq("design_id", data.designId);
