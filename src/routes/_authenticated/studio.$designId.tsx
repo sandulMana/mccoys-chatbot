@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { AlertTriangle, Check, CheckCircle2, Download, Loader2 } from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, Loader2 } from "lucide-react";
 import { addPrompt, generateVersion, getDesign, sendToMarketing } from "@/lib/studio.functions";
 import { Composer } from "@/components/Composer";
 import { Button } from "@/components/ui/button";
@@ -234,7 +234,7 @@ function DesignPage() {
         {current && (
           <div className="rounded-xl border p-5">
             <div className="flex items-center justify-between">
-              <h3 className="font-sans text-base font-semibold tracking-normal">Brand compliance</h3>
+              <h3 className="font-sans text-base font-semibold tracking-normal">Brand Compliance</h3>
               <span className="rounded-full bg-success px-2.5 py-0.5 text-[11px] font-bold text-primary-foreground">
                 {passed}/{current.checks.length} PASSED
               </span>
@@ -262,20 +262,9 @@ function DesignPage() {
           >
             {isSent ? (<><Check className="h-4 w-4" /> Sent to Marketing</>) : "Send to Marketing"}
           </Button>
-          <div className="grid grid-cols-2 gap-3">
-            <Button variant="outline" disabled={!current?.url} asChild={!!current?.url}>
-              {current?.url ? (
-                <a href={current.url} download={`${design.title}-v${current.version_number}.png`} target="_blank" rel="noreferrer">
-                  <Download className="h-4 w-4" /> Download
-                </a>
-              ) : (
-                <span>Download</span>
-              )}
-            </Button>
-            <Button variant="outline" disabled={versions.length < 2} onClick={() => setCompareOpen(true)}>
-              Compare versions
-            </Button>
-          </div>
+          <Button variant="outline" className="w-full" disabled={versions.length < 2} onClick={() => setCompareOpen(true)}>
+            Compare versions
+          </Button>
         </div>
       </aside>
 

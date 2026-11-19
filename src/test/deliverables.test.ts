@@ -41,10 +41,10 @@ describe('Deliverable template rules', () => {
     expect(OPTIONS.setting).toEqual(['In-Store','Drive-Thru Lumberyard','Job Site','Wooden Backyard Deck at Dusk','Backyard / Outdoor Living','Garage Workshop with Pegboard Walls','Kitchen / Home Interior','Farm & Ranch','Plain Background','Other (type your own)']);
   });
   it('uses All Day for an event with blank time', () => {
-    expect(validateDeliverable({ formatId: 'store-flyers', headline: 'Event', fields: { dateDuration: 'Single Date', startDate: '2026-11-20' } }).fields.time).toBe('All Day');
+    expect(validateDeliverable({ formatId: 'store-flyers', headline: 'Event', fields: { dateDuration: 'Single Date', startDate: '2026-11-20' } }).fields['time']).toBe('All Day');
   });
   it('does not invent hours for a general message', () => {
-    expect(validateDeliverable({ formatId: 'social-media', headline: 'Go Build Something', fields: {} }).fields.time).toBeUndefined();
+    expect(validateDeliverable({ formatId: 'social-media', headline: 'Go Build Something', fields: {} }).fields['time']).toBeUndefined();
   });
   it('rejects reversed dates', () => {
     expect(() => validateDeliverable({ formatId: 'bag-stuffer', headline: 'Sale', fields: { dateDuration: 'Date Range', startDate: '2026-11-21', endDate: '2026-11-20' } })).toThrow();

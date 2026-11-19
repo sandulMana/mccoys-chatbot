@@ -61,18 +61,18 @@ export function validateDeliverable(input: DeliverableInput): DeliverableInput {
     fields[field] = value;
   }
   const copy = (key: string) => { const value = parsed.fields[key]; if (typeof value === 'string' && value) fields[key] = value; };
-  if (fields.dateDuration === 'Single Date' || fields.dateDuration === 'Date Range') copy('startDate');
-  if (fields.dateDuration === 'Date Range') copy('endDate');
+  if (fields['dateDuration'] === 'Single Date' || fields['dateDuration'] === 'Date Range') copy('startDate');
+  if (fields['dateDuration'] === 'Date Range') copy('endDate');
   for (const key of ['startDate','endDate']) if (fields[key] && !/^\d{4}-\d{2}-\d{2}$/.test(String(fields[key]))) throw new Error('Choose a valid date.');
-  if (fields.startDate && fields.endDate && fields.endDate < fields.startDate) throw new Error('End Date must be on or after Start Date.');
+  if (fields['startDate'] && fields['endDate'] && fields['endDate'] < fields['startDate']) throw new Error('End Date must be on or after Start Date.');
   if (format.fields.includes('time')) {
     // Only a supplied event date implies all-day; otherwise omit hours entirely.
-    if (!fields.time && fields.dateDuration) fields.time = 'All Day';
-    if (fields.time === 'Set Start and End Time') { copy('startTime'); copy('endTime'); }
+    if (!fields['time'] && fields['dateDuration']) fields['time'] = 'All Day';
+    if (fields['time'] === 'Set Start and End Time') { copy('startTime'); copy('endTime'); }
   }
   for (const key of ['startTime','endTime']) if (fields[key] && !/^\d{2}:\d{2}$/.test(String(fields[key]))) throw new Error('Choose a valid time.');
-  if (fields.setting === 'Other (type your own)') copy('customSetting');
-  if (fields.location === 'Specific Store') for (const key of ['storeName','storeAddress','storePhone']) copy(key);
+  if (fields['setting'] === 'Other (type your own)') copy('customSetting');
+  if (fields['location'] === 'Specific Store') for (const key of ['storeName','storeAddress','storePhone']) copy(key);
   return { ...parsed, fields };
 }
 const PREFIX = 'McCoy’s Deliverable Request\n';

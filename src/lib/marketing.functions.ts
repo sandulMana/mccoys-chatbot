@@ -71,7 +71,7 @@ export const uploadMarketingRevision = createServerFn({ method: 'POST' }).middle
     const pngBytes = new Uint8Array(await pngFile.arrayBuffer());
     validateReviewFile(pngBytes, 'png');
     // Keep the edited file at the deliverable's exact pixel size so PNG/PSD/PDF match the spec.
-    let finalPng = pngBytes;
+    let finalPng: Uint8Array = pngBytes;
     const { data: first } = await context.supabase.from('design_messages').select('content').eq('design_id', row.design_id).order('created_at').limit(1).maybeSingle();
     const request = readDeliverable(first?.content);
     if (request) {

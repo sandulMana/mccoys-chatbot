@@ -51,7 +51,6 @@ export async function planFlyer(
     : '';
   const stream = await streamResponse({
     model: 'openai/gpt-6-astra',
-    store: false,
     reasoning: { effort: 'low' },
     input: [{ role: 'system', content: BRAND_SYSTEM_PROMPT + formatRule }, ...history],
     text: { format: { type: 'json_schema', name: 'flyer_plan', strict: true, schema } },
