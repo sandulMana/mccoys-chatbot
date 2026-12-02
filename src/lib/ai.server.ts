@@ -41,8 +41,12 @@ async function generateContent(model: string, body: object): Promise<GeminiRespo
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
       body: JSON.stringify(body),
+      // Never hang the page forever: give up after 2 minutes with a clear message.
+      signal: AbortSignal.timeout(120_000),
     });
-  } catch {
+  } catch (err) {
+    if (err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError"))
+      throw new Error("The AI took too long to respond. Please try again.");
     throw new Error("Couldn't reach the AI service. Please try again.");
   }
   if (!res.ok) {

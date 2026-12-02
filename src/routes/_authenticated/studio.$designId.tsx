@@ -135,7 +135,8 @@ function DesignPage() {
   const current = versions.find((v) => v.version_number === selected) ?? versions[versions.length - 1];
   const latest = versions[versions.length - 1];
   const isSent = design.status === "sent";
-  const busy = generate.isPending || needsReply;
+  // A failed generation must not look like endless loading: stop "busy" once it errors.
+  const busy = generate.isPending || (needsReply && !generate.isError);
 
   return (
     <>
@@ -206,7 +207,9 @@ function DesignPage() {
             </div>
           )}
           {generate.isError && !busy && (
-            <div className="flex justify-center">
+            <div className="flex flex-col items-center gap-3 rounded-xl border border-destructive/40 bg-card px-5 py-4 text-center">
+              <div className="flex items-center gap-2 text-sm font-semibold text-destructive"><AlertTriangle className="h-4 w-4" /> The design couldn’t be created</div>
+              <p className="text-sm text-muted-foreground">{generate.error?.message || "Something went wrong. Please try again."}</p>
               <Button variant="outline" onClick={() => generate.mutate()}>Try again</Button>
             </div>
           )}
