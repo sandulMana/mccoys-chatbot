@@ -14,45 +14,9 @@ export type Database = {
   }
   public: {
     Tables: {
-      asset_library: {
-        Row: {
-          category: string
-          content_type: string
-          created_at: string
-          file_name: string
-          file_path: string
-          id: string
-          size_bytes: number
-          title: string
-          uploaded_by: string
-        }
-        Insert: {
-          category?: string
-          content_type: string
-          created_at?: string
-          file_name: string
-          file_path: string
-          id?: string
-          size_bytes?: number
-          title: string
-          uploaded_by: string
-        }
-        Update: {
-          category?: string
-          content_type?: string
-          created_at?: string
-          file_name?: string
-          file_path?: string
-          id?: string
-          size_bytes?: number
-          title?: string
-          uploaded_by?: string
-        }
-        Relationships: []
-      }
       design_messages: {
         Row: {
-          adjustments: Json
+          adjustments: NonNullable<Json>
           content: string
           created_at: string
           design_id: string
@@ -61,8 +25,9 @@ export type Database = {
           user_id: string
           version_number: number | null
         }
+        ComputedFields: never
         Insert: {
-          adjustments?: Json
+          adjustments?: NonNullable<Json>
           content: string
           created_at?: string
           design_id: string
@@ -72,7 +37,7 @@ export type Database = {
           version_number?: number | null
         }
         Update: {
-          adjustments?: Json
+          adjustments?: NonNullable<Json>
           content?: string
           created_at?: string
           design_id?: string
@@ -93,7 +58,7 @@ export type Database = {
       }
       design_versions: {
         Row: {
-          checks: Json
+          checks: NonNullable<Json>
           created_at: string
           design_id: string
           id: string
@@ -101,8 +66,9 @@ export type Database = {
           user_id: string
           version_number: number
         }
+        ComputedFields: never
         Insert: {
-          checks?: Json
+          checks?: NonNullable<Json>
           created_at?: string
           design_id: string
           id?: string
@@ -111,7 +77,7 @@ export type Database = {
           version_number: number
         }
         Update: {
-          checks?: Json
+          checks?: NonNullable<Json>
           created_at?: string
           design_id?: string
           id?: string
@@ -140,6 +106,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           flagged?: boolean
@@ -171,6 +138,7 @@ export type Database = {
           notes: string
           submission_id: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_id: string
@@ -201,7 +169,7 @@ export type Database = {
         Row: {
           approved_at: string | null
           change_categories: string[]
-          checks: Json
+          checks: NonNullable<Json>
           delete_at: string | null
           design_id: string
           id: string
@@ -220,10 +188,11 @@ export type Database = {
           version_id: string
           version_number: number
         }
+        ComputedFields: never
         Insert: {
           approved_at?: string | null
           change_categories?: string[]
-          checks?: Json
+          checks?: NonNullable<Json>
           delete_at?: string | null
           design_id: string
           id?: string
@@ -245,7 +214,7 @@ export type Database = {
         Update: {
           approved_at?: string | null
           change_categories?: string[]
-          checks?: Json
+          checks?: NonNullable<Json>
           delete_at?: string | null
           design_id?: string
           id?: string
