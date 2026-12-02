@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { FORMATS, FIELDS, OPTIONS, MARKETING_OPTIONS, currentSeason, formatById, type DeliverableInput } from '@/lib/deliverables';
+import { FORMATS, FIELDS, OPTIONS, MARKETING_OPTIONS, DESIGN_STYLES, currentSeason, formatById, type DeliverableInput } from '@/lib/deliverables';
 
 function Dropdown({ id, value, options, onChange, optional = true }: { id: string; value: string; options: string[]; onChange: (value: string) => void; optional?: boolean }) {
   return <Select value={value || '__none'} onValueChange={v => onChange(v === '__none' ? '' : v)}>
@@ -16,6 +16,11 @@ function Dropdown({ id, value, options, onChange, optional = true }: { id: strin
 }
 
 const PHOTO_MAX_MB = 10;
+
+const STYLE_OPTIONS: { value: (typeof DESIGN_STYLES)[number]; description: string }[] = [
+  { value: DESIGN_STYLES[0], description: 'Clean and on-brand: bold headline, simple layout, plenty of breathing room.' },
+  { value: DESIGN_STYLES[1], description: 'Eye-catching and energetic: full photo background, big headline, featured product and price.' },
+];
 
 /** Grey example text shown in empty text boxes so managers know what to enter. */
 const PLACEHOLDERS: Record<string, string> = {
@@ -71,6 +76,8 @@ function PhotoField({ photo, onChange }: { photo: File | null; onChange: (file: 
 
 export function DeliverableForm({ busy, onCreate }: { busy: boolean; onCreate: (input: DeliverableInput, photo: File | null) => void }) {
   const [photo, setPhoto] = useState<File | null>(null);
+  // Kept outside `fields` so it survives switching formats.
+  const [designStyle, setDesignStyle] = useState<string>(DESIGN_STYLES[0]);
   const [formatId, setFormatId] = useState('store-flyers');
   const [headline, setHeadline] = useState('');
   const [fields, setFields] = useState<Record<string, string | boolean>>({});
@@ -90,12 +97,25 @@ export function DeliverableForm({ busy, onCreate }: { busy: boolean; onCreate: (
   return <form className="w-full max-w-3xl space-y-6" onSubmit={e => {
     e.preventDefault();
     const allowed = Object.fromEntries(Object.entries(fields).filter(([key]) => key !== 'season' || format.fields.includes('season')));
-    onCreate({ formatId, headline, fields: allowed }, photo);
+    onCreate({ formatId, headline, fields: { ...allowed, designStyle } }, photo);
   }}>
     <fieldset disabled={busy} className="space-y-6">
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="space-y-2"><Label htmlFor="format">Format</Label><Dropdown id="format" value={format.name} options={FORMATS.map(f => f.name)} onChange={changeFormat} optional={false} /></div>
         <div className="flex items-end pb-2 text-sm text-muted-foreground">{format.size}</div>
+      </div>
+      <div className="space-y-2">
+        <Label>Design Style</Label>
+        <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Design Style">
+          {STYLE_OPTIONS.map(option => {
+            const active = designStyle === option.value;
+            return <button key={option.value} type="button" role="radio" aria-checked={active} onClick={() => setDesignStyle(option.value)}
+              className={`rounded-lg border-2 bg-card p-4 text-left transition-colors ${active ? 'border-primary bg-accent' : 'border-border hover:border-primary/60'}`}>
+              <div className="font-semibold">{option.value}</div>
+              <div className="mt-1 text-xs text-muted-foreground">{option.description}</div>
+            </button>;
+          })}
+        </div>
       </div>
       <div className="space-y-2"><Label htmlFor="headline">Headline <span className="text-muted-foreground">(Required)</span></Label><Input id="headline" value={headline} onChange={e => setHeadline(e.target.value)} required maxLength={200} placeholder="Your headline" /></div>
       <div className="border-t pt-5"><h2 className="text-2xl text-primary">Information You Want to Include</h2>

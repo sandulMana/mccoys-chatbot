@@ -38,6 +38,8 @@ export function formatById(id: string) {
   if (!format) throw new Error('Choose a deliverable format.');
   return format;
 }
+/** The two generation styles managers can choose; the first is the default. */
+export const DESIGN_STYLES = ["Classic McCoy's", 'Bold Retail'] as const;
 /** Manager photos live at "<userId>/photos/<uuid>.<ext>" in the flyers bucket. */
 export const PHOTO_PATH = /^[0-9a-f-]{36}\/photos\/[0-9a-f-]{36}\.(png|jpg|webp)$/;
 export type DeliverableInput ={ formatId: string; headline: string; fields: Record<string, string | boolean> };
@@ -46,7 +48,7 @@ export function validateDeliverable(input: DeliverableInput): DeliverableInput {
   const parsed = inputSchema.parse(input);
   const format = formatById(parsed.formatId);
   const fields: Record<string, string | boolean> = {};
-  const extra = ['startDate','endDate','startTime','endTime','customSetting','storeName','storeAddress','storePhone','photoPath','website'];
+  const extra = ['startDate','endDate','startTime','endTime','customSetting','storeName','storeAddress','storePhone','photoPath','website','designStyle'];
   for (const key of Object.keys(parsed.fields)) {
     if (!format.fields.includes(key as Field) && !extra.includes(key)) throw new Error(`${key} is not available for ${format.name}.`);
   }
@@ -75,6 +77,9 @@ export function validateDeliverable(input: DeliverableInput): DeliverableInput {
   for (const key of ['startTime','endTime']) if (fields[key] && !/^\d{2}:\d{2}$/.test(String(fields[key]))) throw new Error('Choose a valid time.');
   if (fields['setting'] === 'Other (type your own)') copy('customSetting');
   if (fields['location'] === 'Specific Store') for (const key of ['storeName','storeAddress','storePhone']) copy(key);
+  // Design style (any format): one of DESIGN_STYLES; defaults to the classic McCoy's look.
+  copy('designStyle');
+  if (fields['designStyle'] && !(DESIGN_STYLES as readonly string[]).includes(String(fields['designStyle']))) throw new Error('Choose a listed design style.');
   // Optional "Include mccoys.com" checkbox (any format); only a checked box is kept.
   if (parsed.fields['website'] === true) fields['website'] = true;
   // Optional manager photo (any format): a storage path in the uploader's own photos folder.
@@ -108,8 +113,8 @@ export function describeDeliverable(input: DeliverableInput) {
   const format = formatById(input.formatId);
   const f = input.fields;
   const text = (key: string) => (typeof f[key] === 'string' && f[key] ? String(f[key]) : '');
-  const lines = [`Format: ${format.name}`, `Size: ${format.size}`, `Headline: ${input.headline}`];
-  const add = (label: string, value: string) => { if (value) lines.push(`${label}: ${value}`); };
+  const lines = [`Format: ${format.name}`, `Size: ${format.size}`, `Design Style: ${text('designStyle') || DESIGN_STYLES[0]}`, `Headline: ${input.headline}`];
+  const add =(label: string, value: string) => { if (value) lines.push(`${label}: ${value}`); };
 
   add('Supporting Text', text('supportingText'));
   add('Marketing Option', text('marketingOption'));

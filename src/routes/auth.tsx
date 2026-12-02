@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import "@lovable.dev/cloud-auth-js/styles.css";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
+import { ROLES, applyPendingRole, homeFor, rememberPendingRole, roleOf, type Role } from "@/lib/roles";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -32,12 +33,21 @@ function AuthPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [role, setRole] = useState<Role>("manager");
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
-      if (data.user) navigate({ to: "/studio", replace: true });
+      if (data.user) navigate({ to: homeFor(roleOf(data.user)), replace: true });
     });
   }, [navigate]);
+
+  /** Saves the chosen role, then sends the person to their home page. */
+  async function finish() {
+    rememberPendingRole(role);
+    const { data } = await supabase.auth.getUser();
+    if (data.user) await applyPendingRole(data.user);
+    await navigate({ to: homeFor(role), replace: true });
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -49,7 +59,7 @@ function AuthPage() {
       if (mode === "in") {
         const { error } = await supabase.auth.signInWithPassword({ email: normalizedEmail, password });
         if (error) throw error;
-        await navigate({ to: "/studio", replace: true });
+        await finish();
       } else if (mode === "reset") {
         const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
           redirectTo: `${window.location.origin}/reset-password`,
@@ -60,10 +70,10 @@ function AuthPage() {
         const { data, error } = await supabase.auth.signUp({
           email: normalizedEmail,
           password,
-          options: { emailRedirectTo: window.location.origin, data: { full_name: name } },
+          options: { emailRedirectTo: window.location.origin, data: { full_name: name, role } },
         });
         if (error) throw error;
-        if (data.session) await navigate({ to: "/studio", replace: true });
+        if (data.session) await navigate({ to: homeFor(role), replace: true });
         else setNotice("Check your email to confirm your account. If you already have an account, sign in or reset your password instead.");
       }
     } catch (err) {
@@ -74,12 +84,14 @@ function AuthPage() {
     }
   }
 
-  async function oauth(p: "google" | "lovable") {
+  async function oauth(p: "google" | "microsoft" | "lovable") {
+    // Stored before leaving the page so the role is applied when the provider sends them back.
+    rememberPendingRole(role);
     const r = await lovable.auth.signInWithOAuth(p, { redirect_uri: window.location.origin });
     if (r.error) toast.error(r.error.message ?? "Sign-in failed");
     else {
       const { data } = await supabase.auth.getUser();
-      if (data.user) await navigate({ to: "/studio", replace: true });
+      if (data.user) await finish();
     }
   }
 
@@ -93,8 +105,27 @@ function AuthPage() {
         <img src="/mccoys-logo.png" alt="McCoy's Building Supply" className="mx-auto h-16 w-32 object-contain" />
         <h1 className="mt-4 text-center text-4xl text-primary">Brand Studio</h1>
         <p className="mb-6 text-center text-sm text-muted-foreground">
-          {mode === "in" ? "Sign in to create on-brand designs." : mode === "reset" ? "Reset your account password." : "Create your manager account."}
+          {mode === "in" ? "Sign in to create on-brand designs." : mode === "reset" ? "Reset your account password." : "Create your account."}
         </p>
+        {mode !== "reset" && (
+          <div className="mb-5">
+            <div className="mb-2 text-center text-xs font-semibold uppercase tracking-wider text-muted-foreground">Sign in as</div>
+            <div className="grid grid-cols-2 gap-2 rounded-lg bg-muted p-1" role="radiogroup" aria-label="Role">
+              {ROLES.map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={role === r.id}
+                  onClick={() => setRole(r.id)}
+                  className={`rounded-md px-3 py-2 text-sm font-semibold transition-colors ${role === r.id ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}
+                >
+                  {r.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {error && <p role="alert" className="mb-4 text-sm text-destructive">{error}</p>}
         {notice && <p role="status" className="mb-4 text-sm text-primary">{notice}</p>}
         <form onSubmit={submit} className="space-y-3">
@@ -120,6 +151,9 @@ function AuthPage() {
         {mode !== "reset" && <>
         <div className="my-4 text-center text-xs text-muted-foreground">or</div>
         <div className="space-y-2">
+          <Button variant="outline" className="w-full" onClick={() => oauth("microsoft")}>
+            Continue with Microsoft (Outlook)
+          </Button>
           <Button variant="outline" className="w-full" onClick={() => oauth("google")}>
             Continue with Google
           </Button>

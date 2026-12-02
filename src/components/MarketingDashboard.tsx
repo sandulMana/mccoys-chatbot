@@ -1,8 +1,9 @@
-import { Link } from '@tanstack/react-router';
+import { Link, useNavigate, useRouteContext } from '@tanstack/react-router';
+import { supabase } from '@/integrations/supabase/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
-import { ArrowLeft, Check, CheckCircle2, Clock, Download, ExternalLink, Flag, FolderOpen, Grid2X2, Inbox, List, Loader2, Search, Trash2, Upload, X } from 'lucide-react';
+import { ArrowLeft, Check, CheckCircle2, Clock, Download, ExternalLink, Flag, FolderOpen, Grid2X2, Inbox, List, Loader2, LogOut, Search, Sparkles, Trash2, Upload, Users, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,8 +14,9 @@ import { listMarketing, reviewMarketing, downloadMarketing, uploadMarketingRevis
 import { saveBase64File } from '@/lib/download-file';
 import { CHANGE_CATEGORIES, daysRemaining } from '@/lib/marketing-rules';
 import { AssetLibrary } from '@/components/AssetLibrary';
+import { ManagersView } from '@/components/ManagersView';
 
-type Folder = 'inbox' | 'approved' | 'needs_changes' | 'assets';
+type Folder = 'inbox' | 'approved' | 'needs_changes' | 'assets' | 'managers';
 const FOLDERS = [
   { id: 'inbox', title: 'Inbox', icon: Inbox },
   { id: 'needs_changes', title: 'Needs changes', icon: Flag },
@@ -29,6 +31,16 @@ export function MarketingDashboard({ folder = 'inbox', designId }: { folder?: Fo
   const uploadFn = useServerFn(uploadMarketingRevision);
   const auditFn = useServerFn(getMarketingAudit);
   const qc = useQueryClient();
+  const navigate = useNavigate();
+  const { user } = useRouteContext({ from: '/_authenticated' });
+  const displayName = (user.user_metadata?.['full_name'] as string) || user.email || 'Marketing';
+  const initials = displayName.split(/[\s@]/).filter(Boolean).slice(0, 2).map((s) => s[0]!.toUpperCase()).join('');
+  async function signOut() {
+    await qc.cancelQueries();
+    qc.clear();
+    await supabase.auth.signOut();
+    navigate({ to: '/auth', replace: true });
+  }
   const { data: submissions = [], isLoading, error } = useQuery({ queryKey: ['marketing'], queryFn: () => listFn() });
   const [search, setSearch] = useState('');
   const [grid, setGrid] = useState(folder === 'inbox');
@@ -84,10 +96,22 @@ export function MarketingDashboard({ folder = 'inbox', designId }: { folder?: Fo
       </Button>)}
         <Button variant="ghost" asChild className={`w-full justify-start border-l-2 px-2 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground md:px-3 ${folder === 'assets' ? 'border-sidebar-primary bg-sidebar-accent' : 'border-transparent'}`} title="Asset Library">
           <Link to="/marketing" search={{ folder: 'assets' }}><FolderOpen /><span className="hidden md:inline">Asset Library</span></Link>
+        </Button>
+        <Button variant="ghost" asChild className={`w-full justify-start border-l-2 px-2 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground md:px-3 ${folder === 'managers' ? 'border-sidebar-primary bg-sidebar-accent' : 'border-transparent'}`} title="Managers">
+          <Link to="/marketing" search={{ folder: 'managers' }}><Users /><span className="hidden md:inline">Managers</span></Link>
         </Button></nav>
-      <div className="mt-auto border-t border-sidebar-border p-2 md:p-3"><Button variant="ghost" asChild className="w-full justify-start text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground" title="Brand Studio"><Link to="/studio"><ArrowLeft /><span className="hidden md:inline">Brand Studio</span></Link></Button></div>
+      <div className="mt-auto space-y-1 px-2 pb-3 md:px-3"><Button variant="ghost" asChild className="w-full justify-start text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground" title="Brand Studio"><Link to="/studio"><Sparkles /><span className="hidden md:inline">Brand Studio</span></Link></Button></div>
+      {/* Signed-in profile, matching the Brand Studio sidebar. */}
+      <div className="flex items-center gap-3 border-t border-sidebar-border p-3 md:p-4">
+        <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-sidebar-primary font-bold text-sidebar-primary-foreground">{initials}</div>
+        <div className="hidden min-w-0 flex-1 md:block">
+          <div className="truncate font-semibold">{displayName}</div>
+          <div className="truncate text-xs opacity-70">{user.email}</div>
+        </div>
+        <button onClick={signOut} aria-label="Sign out" className="hidden rounded p-1 hover:bg-sidebar-accent md:block"><LogOut className="h-4 w-4" /></button>
+      </div>
     </aside>
-    <main className="flex min-w-0 flex-1 flex-col">{folder === 'assets' && !designId ? <AssetLibrary manage /> : <>
+    <main className="flex min-w-0 flex-1 flex-col">{folder === 'assets' && !designId ? <AssetLibrary manage /> : folder === 'managers' && !designId ? (isLoading ? <div className="grid flex-1 place-items-center"><Loader2 className="size-6 animate-spin text-primary" /></div> : <ManagersView submissions={submissions} />) : <>
       <header className="flex min-h-16 flex-wrap items-center justify-between gap-3 border-b bg-card px-4 py-3 md:px-7">
         {designId ? <div className="flex min-w-0 items-center gap-3"><Link to="/marketing" search={{ folder: activeFolder }} aria-label="Back to designs"><ArrowLeft className="size-4" /></Link><span className="hidden text-sm text-muted-foreground sm:inline">{title} /</span><span className="truncate text-sm font-semibold">{detail?.title ?? 'Design review'}</span>{detail && <Status row={detail} />}</div> : <label className="flex w-full max-w-md items-center gap-2 rounded-md bg-background px-3"><Search className="size-4 shrink-0 text-muted-foreground" /><Input aria-label="Search Designs" placeholder="Search Designs" value={search} onChange={e => setSearch(e.target.value)} className="border-0 bg-transparent shadow-none focus-visible:ring-0" /></label>}
         {designId ? <Button disabled={!detail || busy} onClick={() => detail && download([detail.id], 'psd')} title="Download the editable Photoshop file"><Download /> Download as PSD</Button> : <div className="flex rounded-md border p-0.5"><Button size="sm" variant={!grid ? 'ghost' : 'default'} onClick={() => setGrid(true)} aria-label="Grid view"><Grid2X2 /><span className="hidden sm:inline">Grid</span></Button><Button size="sm" variant={grid ? 'ghost' : 'default'} onClick={() => setGrid(false)} aria-label="List view"><List /><span className="hidden sm:inline">List</span></Button></div>}
@@ -96,11 +120,12 @@ export function MarketingDashboard({ folder = 'inbox', designId }: { folder?: Fo
         <section className="flex min-w-0 flex-1 items-center justify-center p-6 lg:p-12"><img src={detail.url ?? ''} alt={detail.title} className="max-h-[70vh] w-full max-w-[470px] object-contain shadow-lg" /></section>
         <aside className="w-full shrink-0 space-y-5 border-t bg-card p-5 lg:w-[340px] lg:overflow-y-auto lg:border-t-0 lg:border-l">
           <h1 className="text-2xl text-primary">Edit</h1><div className="grid grid-cols-2 gap-2"><Button variant="secondary" disabled={busy} onClick={() => act([detail.id], 'approved')}><Check /> Approve</Button><Button variant="outline" disabled={busy} onClick={() => flag([detail.id])}><Flag /> Needs changes</Button></div>
-          <div className="flex gap-2"><Button className="flex-1" disabled={busy} onClick={() => setUploadId(detail.id)}><Upload /> Upload edited version</Button><Button size="icon" variant="outline" onClick={() => setDeleteIds([detail.id])} aria-label="Delete design" title="Delete"><Trash2 /></Button></div>
+          <Button className="w-full" disabled={busy} onClick={() => setUploadId(detail.id)}><Upload /> Upload edited version</Button>
+          <Button variant="outline" className="w-full text-destructive hover:text-destructive" disabled={busy} onClick={() => setDeleteIds([detail.id])}><Trash2 /> Delete design</Button>
           {detail.delete_at && <p className="flex items-center gap-2 text-xs text-muted-foreground"><Clock className="size-4" /> Deletes in {daysRemaining(detail.delete_at)} days · {new Date(detail.delete_at).toLocaleDateString()}</p>}
           <div className="rounded-md border p-3"><div className="flex justify-between gap-2 text-sm font-semibold"><span>Automated brand check</span><span className="text-success">{checks(detail).filter(c => c.passed).length}/{checks(detail).length} passed</span></div>{checks(detail).length ? <ul className="mt-2 space-y-1">{checks(detail).map(c => <li key={c.label} className="flex items-center gap-2 text-sm"><CheckCircle2 className={`size-5 shrink-0 ${c.passed ? 'text-success' : 'text-muted-foreground'}`} /><span>{c.label}</span></li>)}</ul> : <p className="mt-2 text-xs text-muted-foreground">Edited upload · manual review</p>}</div>
           <section><h2 className="font-sans text-xs font-semibold text-muted-foreground">FILES</h2><div className="mt-2 space-y-1">{(['psd','png'] as const).map(kind => <Button key={kind} variant="ghost" disabled={busy} className="w-full justify-start px-0 text-xs" onClick={() => download([detail.id], kind)}><span className="rounded-sm bg-primary px-1.5 py-0.5 text-[10px] font-bold text-secondary">{kind.toUpperCase()}</span><span className="truncate">{detail.title}_v{detail.version_number}.{kind}</span><Download className="ml-auto" /></Button>)}</div></section>
-          <div className="space-y-2 text-xs"><p><span className="text-muted-foreground">Submitted by </span>{detail.sender_email || 'Store manager'}</p><p><span className="text-muted-foreground">Sent </span>{new Date(detail.submitted_at).toLocaleString()}</p>{detail.needed_by && <p>Needed by {detail.needed_by}</p>}{detail.uses && <p>{detail.uses}</p>}</div>
+          <div className="space-y-2 text-xs"><p><span className="text-muted-foreground">Submitted by </span>{detail.sender_name ? `${detail.sender_name} (${detail.sender_email || 'no email'})` : detail.sender_email || 'Store manager'}</p><p><span className="text-muted-foreground">Sent </span>{new Date(detail.submitted_at).toLocaleString()}</p>{detail.needed_by && <p>Needed by {detail.needed_by}</p>}{detail.uses && <p>{detail.uses}</p>}</div>
           {detail.notes && <div className="border-l-2 border-secondary pl-3 text-sm"><p className="font-semibold">{detail.change_categories.join(', ')}</p><p className="mt-1 whitespace-pre-wrap">{detail.notes}</p></div>}
                     <section className="border-t pt-4"><h2 className="text-xl text-primary">Activity</h2><ul className="mt-2 space-y-3">{audit.length ? audit.map(event => <li key={event.id} className="text-xs"><p className="font-semibold capitalize">{event.action.replaceAll('_',' ')}</p>{event.notes && <p className="mt-1 whitespace-pre-wrap text-muted-foreground">{event.notes}</p>}<time className="text-muted-foreground">{new Date(event.created_at).toLocaleString()}</time></li>) : <li className="text-xs text-muted-foreground">Submitted for review</li>}</ul></section>
         </aside>

@@ -197,6 +197,8 @@ export const sendToMarketing = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { supabase, claims } = context;
     const senderEmail = (claims.email as string | undefined) ?? "";
+    const meta = (claims as { user_metadata?: Record<string, unknown> }).user_metadata ?? {};
+    const senderName = String(meta["full_name"] ?? meta["name"] ?? "").trim();
 
     const { data: design, error: de } = await supabase
       .from("designs").select("title").eq("id", data.designId).single();
@@ -213,7 +215,7 @@ export const sendToMarketing = createServerFn({ method: "POST" })
 
     const { submitMarketingSnapshot } = await import('./marketing.server');
     await submitMarketingSnapshot(supabase, {
-      designId: data.designId, versionId: latest.id, userId: context.userId, email: senderEmail,
+      designId: data.designId, versionId: latest.id, userId: context.userId, email: senderEmail, name: senderName,
       title: design.title, versionNumber: latest.version_number, png: pngBytes, checks: latest.checks,
       neededBy: data.neededBy, uses: data.uses,
     });

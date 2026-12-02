@@ -57,6 +57,11 @@ describe('Deliverable template rules', () => {
     expect(readDeliverable(serializeDeliverable(input))).toEqual(input);
     expect(readDeliverable('legacy flyer request')).toBeUndefined();
   });
+  it('passes the chosen design style to the AI, defaulting to Classic', () => {
+    expect(describeDeliverable(validateDeliverable({ formatId: 'store-flyers', headline: 'Sale', fields: {} }))).toContain("Design Style: Classic McCoy's");
+    expect(describeDeliverable(validateDeliverable({ formatId: 'banner', headline: 'Sale', fields: { designStyle: 'Bold Retail' } }))).toContain('Design Style: Bold Retail');
+    expect(() => validateDeliverable({ formatId: 'store-flyers', headline: 'Sale', fields: { designStyle: 'Neon' } })).toThrow();
+  });
   it('adds mccoys.com only when the box is checked, on any format', () => {
     for (const format of FORMATS) {
       expect(describeDeliverable(validateDeliverable({ formatId: format.id, headline: 'Sale', fields: { website: true } }))).toContain('Website: mccoys.com');

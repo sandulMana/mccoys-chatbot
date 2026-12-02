@@ -52,7 +52,7 @@ function ago(iso: string) {
 }
 
 function StudioLayout() {
-  const { user } = Route.useRouteContext();
+  const { user, role } = Route.useRouteContext();
   const fetchDesigns = useServerFn(listDesigns);
   const callRename = useServerFn(renameDesign);
   const callFlag = useServerFn(setDesignFlag);
@@ -193,7 +193,7 @@ function StudioLayout() {
             </div>
           ))}
         </nav>
-        <div className="space-y-1 px-3 pb-3"><Button asChild variant="ghost" className="w-full justify-start text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground"><Link to="/studio/inbox"><CheckCircle2 /> Approved Inbox{unread > 0 && <span className="ml-auto rounded-full bg-sidebar-primary px-2 py-0.5 text-xs font-bold text-sidebar-primary-foreground">{unread}</span>}</Link></Button><Button asChild variant="ghost" className="w-full justify-start text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground"><Link to="/studio/assets"><FolderOpen /> Asset Library</Link></Button><Button asChild variant="ghost" className="w-full justify-start text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground"><Link to="/marketing" search={{ folder: 'inbox' }}><Inbox /> Marketing Review</Link></Button></div>
+        <div className="space-y-1 px-3 pb-3"><Button asChild variant="ghost" className="w-full justify-start text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground"><Link to="/studio/inbox"><CheckCircle2 /> Approved Inbox{unread > 0 && <span className="ml-auto rounded-full bg-sidebar-primary px-2 py-0.5 text-xs font-bold text-sidebar-primary-foreground">{unread}</span>}</Link></Button><Button asChild variant="ghost" className="w-full justify-start text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground"><Link to="/studio/assets"><FolderOpen /> Asset Library</Link></Button>{role === "marketing" && <Button asChild variant="ghost" className="w-full justify-start text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground"><Link to="/marketing" search={{ folder: 'inbox' }}><Inbox /> Marketing Review</Link></Button>}</div>
         <div className="flex items-center gap-3 border-t border-sidebar-border p-4">
           <div className="grid h-10 w-10 place-items-center rounded-full bg-sidebar-primary font-bold text-sidebar-primary-foreground">
             {initials}

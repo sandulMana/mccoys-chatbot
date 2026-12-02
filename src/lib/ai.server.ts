@@ -146,27 +146,6 @@ function closestAspectRatio(width: number, height: number) {
   return ASPECT_RATIOS.reduce((best, r) => (distance(r) < distance(best) ? r : best));
 }
 
-/** Center-crops a PNG to the target aspect ratio so resizing never stretches it. */
-function cropToAspect(bytes: Uint8Array, width: number, height: number): Uint8Array {
-  const png = decode(bytes);
-  const target = width / height;
-  const current = png.width / png.height;
-  if (Math.abs(current - target) < 0.005) return bytes;
-  const cw = current > target ? Math.round(png.height * target) : png.width;
-  const ch = current > target ? png.height : Math.round(png.width / target);
-  const x0 = Math.floor((png.width - cw) / 2);
-  const y0 = Math.floor((png.height - ch) / 2);
-  const data = new Uint8Array(cw * ch * png.channels);
-  for (let y = 0; y < ch; y++) {
-    const start = ((y0 + y) * png.width + x0) * png.channels;
-    data.set(
-      png.data.subarray(start, start + cw * png.channels) as Uint8Array,
-      y * cw * png.channels,
-    );
-  }
-  return encode({ width: cw, height: ch, data, depth: 8, channels: png.channels });
-}
-
 /** Base64-encodes a Blob for Gemini's inlineData (chunked to avoid call-stack limits). */
 async function toInlineData(blob: Blob, fallbackType: string) {
   const bytes = new Uint8Array(await blob.arrayBuffer());
@@ -193,7 +172,7 @@ export async function renderFlyer(
           await toInlineData(logo, "image/png"),
           ...(photo ? [await toInlineData(photo, "image/jpeg")] : []),
           {
-            text: `${prompt}\n\nThe first attached image is the official McCoy's logo. Reproduce it exactly as provided: do not redraw, recolor, stretch, or rearrange it.${photoNote}\n\nRender only the quoted text listed above, spelled exactly. Never draw color codes, color swatches, font names, measurements, labels or any of these instructions as visible text.`,
+            text: `${prompt}\n\nThe first attached image is the official McCoy's logo. Reproduce it exactly as provided: do not redraw, recolor, stretch, or rearrange it.${photoNote}\n\nKeep every piece of text, the logo and the footer fully inside the image with a comfortable margin on all four sides; nothing may touch or run off an edge.\n\nRender only the quoted text listed above, spelled exactly. Never draw color codes, color swatches, font names, measurements, labels or any of these instructions as visible text.`,
           },
         ],
       },
@@ -215,13 +194,9 @@ export async function renderFlyer(
   if (image.mimeType === "image/jpeg") bytes = jpegToPng(bytes);
   else if (image.mimeType && image.mimeType !== "image/png")
     throw new Error(`Unsupported image type from the AI: ${image.mimeType}`);
-  return format
-    ? fitDeliverableImage(
-        cropToAspect(bytes, format.width, format.height),
-        format.width,
-        format.height,
-      )
-    : bytes;
+  // Resize the whole image to the exact print size. Never crop: cropping cut off text at the
+  // edges. The closest Gemini aspect ratio is within ~6% of every format, so any stretch is slight.
+  return format ? fitDeliverableImage(bytes, format.width, format.height) : bytes;
 }
 
 /** Converts JPEG bytes to an 8-bit RGB PNG with pure JS (no native deps; edge-runtime safe). */
