@@ -59,7 +59,7 @@ function PhotoField({ photo, onChange }: { photo: File | null; onChange: (file: 
           onDragOver={e => { e.preventDefault(); setDragging(true); }}
           onDragLeave={() => setDragging(false)}
           onDrop={e => { e.preventDefault(); setDragging(false); pick(e.dataTransfer.files?.[0] ?? null); }}
-          className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed px-4 py-8 text-center transition-colors ${dragging ? 'border-primary bg-accent' : 'border-border bg-card hover:border-primary hover:bg-accent'}`}
+          className={`relative flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed px-4 py-8 text-center transition-colors ${dragging ? 'border-primary bg-accent' : 'border-border bg-card hover:border-primary hover:bg-accent'}`}
         >
           <ImageUp className="size-8 text-primary" />
           <span className="text-sm font-semibold">Click to upload a photo <span className="font-normal text-muted-foreground">or drag it here</span></span>

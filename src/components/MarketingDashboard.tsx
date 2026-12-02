@@ -76,7 +76,7 @@ export function MarketingDashboard({ folder = 'inbox', designId }: { folder?: Fo
   function toggle(id: string) { setSelected(previous => previous.includes(id) ? previous.filter(v => v !== id) : [...previous, id]); }
   const busy = downloading || decision.isPending;
 
-  return <div className="flex min-h-screen bg-background md:fixed md:inset-0 md:h-auto md:min-h-0 md:overflow-hidden">
+  return <div className="flex min-h-screen bg-background md:fixed md:inset-0 md:h-auto md:min-h-0 md:overflow-clip">
     <aside className="flex w-16 shrink-0 flex-col bg-sidebar text-sidebar-foreground md:w-[220px]">
       <div className="px-3 py-6"><img src="/mccoys-logo.png" alt="McCoy's Building Supply" className="h-12 w-full object-contain object-left md:w-28" /><div className="mt-3 hidden font-display text-lg text-sidebar-primary md:block">Design review</div></div>
       <nav className="space-y-1 px-2 md:px-3">{FOLDERS.map(item => <Button key={item.id} variant="ghost" asChild className={`w-full justify-start border-l-2 px-2 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground md:px-3 ${activeFolder === item.id ? 'border-sidebar-primary bg-sidebar-accent' : 'border-transparent'}`} title={item.title}>

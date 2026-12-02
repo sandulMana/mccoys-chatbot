@@ -123,7 +123,8 @@ function StudioLayout() {
 
   return (
     // Pinned to the window (fixed inset-0) so only the inner panels scroll, never the whole page.
-    <div className="fixed inset-0 flex overflow-hidden bg-background">
+    // overflow-clip (not hidden) so focusing a field can't scroll the whole app frame.
+    <div className="fixed inset-0 flex overflow-clip bg-background">
       <aside className="flex w-72 shrink-0 flex-col bg-sidebar text-sidebar-foreground">
         <div className="p-5">
           <img src="/mccoys-logo.png" alt="McCoy's Building Supply" className="h-12 w-24 object-contain" />
