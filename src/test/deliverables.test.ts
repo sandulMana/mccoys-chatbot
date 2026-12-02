@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { decode, encode } from 'fast-png';
-import { FORMATS, OPTIONS, MARKETING_OPTIONS, currentSeason, serializeDeliverable, readDeliverable, validateDeliverable } from '@/lib/deliverables';
+import { FORMATS, OPTIONS, MARKETING_OPTIONS, currentSeason, serializeDeliverable, readDeliverable, validateDeliverable, describeDeliverable } from '@/lib/deliverables';
 import { fitDeliverableImage } from '@/lib/deliverable-image.server';
 
 const fieldLists = [
@@ -56,6 +56,33 @@ describe('Deliverable template rules', () => {
     const input = { formatId: 'social-media', headline: 'Weekend Sale', fields: { price: '$20', season: 'Fall', onlineOrdering: true } };
     expect(readDeliverable(serializeDeliverable(input))).toEqual(input);
     expect(readDeliverable('legacy flyer request')).toBeUndefined();
+  });
+  it('adds mccoys.com only when the box is checked, on any format', () => {
+    for (const format of FORMATS) {
+      expect(describeDeliverable(validateDeliverable({ formatId: format.id, headline: 'Sale', fields: { website: true } }))).toContain('Website: mccoys.com');
+      expect(describeDeliverable(validateDeliverable({ formatId: format.id, headline: 'Sale', fields: { website: false } }))).not.toContain('Website:');
+    }
+  });
+  it('describes requests to the AI in plain language with only supplied details', () => {
+    const text = describeDeliverable(validateDeliverable({ formatId: 'store-flyers', headline: 'Holiday Tool Deals', fields: {
+      dateDuration: 'Date Range', startDate: '2026-12-12', endDate: '2026-12-24', time: 'Set Start and End Time', startTime: '07:00', endTime: '19:00', onlineOrdering: true,
+    } }));
+    expect(text).toContain('Dates: December 12, 2026 – December 24, 2026');
+    expect(text).toContain('Hours: 7:00 AM – 7:00 PM');
+    expect(text).toContain('Online Ordering: Available');
+    expect(text).not.toMatch(/startDate|2026-12-12|true/);
+    const minimal = describeDeliverable(validateDeliverable({ formatId: 'store-flyers', headline: 'Sale', fields: { dateDuration: 'Single Date', onlineOrdering: false } }));
+    expect(minimal).not.toMatch(/Date:|Online Ordering:/);
+  });
+  it('accepts an optional manager photo on any format and tells the AI to feature it', () => {
+    const photoPath = '11111111-1111-1111-1111-111111111111/photos/22222222-2222-2222-2222-222222222222.jpg';
+    for (const format of FORMATS) {
+      const input = validateDeliverable({ formatId: format.id, headline: 'Sale', fields: { photoPath } });
+      expect(input.fields['photoPath']).toBe(photoPath);
+      expect(describeDeliverable(input)).toContain('Manager Photo: Provided');
+    }
+    expect(() => validateDeliverable({ formatId: 'store-flyers', headline: 'Sale', fields: { photoPath: 'someone-else/secret.png' } })).toThrow();
+    expect(describeDeliverable(validateDeliverable({ formatId: 'store-flyers', headline: 'Sale', fields: {} }))).not.toContain('Manager Photo');
   });
   it('resizes PNGs to template dimensions without changing solid colours', () => {
     const bytes = encode({ width: 2, height: 2, channels: 3, depth: 8, data: new Uint8Array([0,88,61,0,88,61,0,88,61,0,88,61]) });

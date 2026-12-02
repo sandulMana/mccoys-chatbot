@@ -2,7 +2,7 @@ import { createFileRoute, Link, Outlet, useNavigate, useParams } from "@tanstack
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useMemo, useState } from "react";
-import { CheckCircle2, Flag, Inbox, LogOut, MoreHorizontal, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { CheckCircle2, Flag, FolderOpen, Inbox, LogOut, MoreHorizontal, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -122,7 +122,8 @@ function StudioLayout() {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background">
+    // Pinned to the window (fixed inset-0) so only the inner panels scroll, never the whole page.
+    <div className="fixed inset-0 flex overflow-hidden bg-background">
       <aside className="flex w-72 shrink-0 flex-col bg-sidebar text-sidebar-foreground">
         <div className="p-5">
           <img src="/mccoys-logo.png" alt="McCoy's Building Supply" className="h-12 w-24 object-contain" />
@@ -191,7 +192,7 @@ function StudioLayout() {
             </div>
           ))}
         </nav>
-        <div className="space-y-1 px-3 pb-3"><Button asChild variant="ghost" className="w-full justify-start text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground"><Link to="/studio/inbox"><CheckCircle2 /> Approved Inbox{unread > 0 && <span className="ml-auto rounded-full bg-sidebar-primary px-2 py-0.5 text-xs font-bold text-sidebar-primary-foreground">{unread}</span>}</Link></Button><Button asChild variant="ghost" className="w-full justify-start text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground"><Link to="/marketing" search={{ folder: 'inbox' }}><Inbox /> Marketing Review</Link></Button></div>
+        <div className="space-y-1 px-3 pb-3"><Button asChild variant="ghost" className="w-full justify-start text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground"><Link to="/studio/inbox"><CheckCircle2 /> Approved Inbox{unread > 0 && <span className="ml-auto rounded-full bg-sidebar-primary px-2 py-0.5 text-xs font-bold text-sidebar-primary-foreground">{unread}</span>}</Link></Button><Button asChild variant="ghost" className="w-full justify-start text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground"><Link to="/studio/assets"><FolderOpen /> Asset Library</Link></Button><Button asChild variant="ghost" className="w-full justify-start text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground"><Link to="/marketing" search={{ folder: 'inbox' }}><Inbox /> Marketing Review</Link></Button></div>
         <div className="flex items-center gap-3 border-t border-sidebar-border p-4">
           <div className="grid h-10 w-10 place-items-center rounded-full bg-sidebar-primary font-bold text-sidebar-primary-foreground">
             {initials}

@@ -14,6 +14,42 @@ export type Database = {
   }
   public: {
     Tables: {
+      asset_library: {
+        Row: {
+          category: string
+          content_type: string
+          created_at: string
+          file_name: string
+          file_path: string
+          id: string
+          size_bytes: number
+          title: string
+          uploaded_by: string
+        }
+        Insert: {
+          category?: string
+          content_type: string
+          created_at?: string
+          file_name: string
+          file_path: string
+          id?: string
+          size_bytes?: number
+          title: string
+          uploaded_by: string
+        }
+        Update: {
+          category?: string
+          content_type?: string
+          created_at?: string
+          file_name?: string
+          file_path?: string
+          id?: string
+          size_bytes?: number
+          title?: string
+          uploaded_by?: string
+        }
+        Relationships: []
+      }
       design_messages: {
         Row: {
           adjustments: Json

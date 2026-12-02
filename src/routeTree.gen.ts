@@ -19,6 +19,7 @@ import { Route as AuthenticatedMarketingIndexRouteImport } from './routes/_authe
 import { Route as AuthenticatedMarketingSubmissionIdRouteImport } from './routes/_authenticated/marketing.$submissionId'
 import { Route as AuthenticatedStudioIndexRouteImport } from './routes/_authenticated/studio.index'
 import { Route as AuthenticatedStudioDesignIdRouteImport } from './routes/_authenticated/studio.$designId'
+import { Route as AuthenticatedStudioAssetsRouteImport } from './routes/_authenticated/studio.assets'
 import { Route as AuthenticatedStudioInboxRouteImport } from './routes/_authenticated/studio.inbox'
 import { Route as ApiPublicMarketingCleanupRouteImport } from './routes/api/public/marketing-cleanup'
 
@@ -75,6 +76,12 @@ const AuthenticatedStudioDesignIdRoute =
     path: '/$designId',
     getParentRoute: () => AuthenticatedStudioRoute,
   } as any)
+const AuthenticatedStudioAssetsRoute =
+  AuthenticatedStudioAssetsRouteImport.update({
+    id: '/assets',
+    path: '/assets',
+    getParentRoute: () => AuthenticatedStudioRoute,
+  } as any)
 const AuthenticatedStudioInboxRoute =
   AuthenticatedStudioInboxRouteImport.update({
     id: '/inbox',
@@ -96,6 +103,7 @@ export interface FileRoutesByFullPath {
   '/studio': typeof AuthenticatedStudioRouteWithChildren
   '/marketing/$submissionId': typeof AuthenticatedMarketingSubmissionIdRoute
   '/studio/$designId': typeof AuthenticatedStudioDesignIdRoute
+  '/studio/assets': typeof AuthenticatedStudioAssetsRoute
   '/studio/inbox': typeof AuthenticatedStudioInboxRoute
   '/api/public/marketing-cleanup': typeof ApiPublicMarketingCleanupRoute
   '/marketing/': typeof AuthenticatedMarketingIndexRoute
@@ -107,6 +115,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/marketing/$submissionId': typeof AuthenticatedMarketingSubmissionIdRoute
   '/studio/$designId': typeof AuthenticatedStudioDesignIdRoute
+  '/studio/assets': typeof AuthenticatedStudioAssetsRoute
   '/studio/inbox': typeof AuthenticatedStudioInboxRoute
   '/api/public/marketing-cleanup': typeof ApiPublicMarketingCleanupRoute
   '/marketing': typeof AuthenticatedMarketingIndexRoute
@@ -122,6 +131,7 @@ export interface FileRoutesById {
   '/_authenticated/studio': typeof AuthenticatedStudioRouteWithChildren
   '/_authenticated/marketing/$submissionId': typeof AuthenticatedMarketingSubmissionIdRoute
   '/_authenticated/studio/$designId': typeof AuthenticatedStudioDesignIdRoute
+  '/_authenticated/studio/assets': typeof AuthenticatedStudioAssetsRoute
   '/_authenticated/studio/inbox': typeof AuthenticatedStudioInboxRoute
   '/api/public/marketing-cleanup': typeof ApiPublicMarketingCleanupRoute
   '/_authenticated/marketing/': typeof AuthenticatedMarketingIndexRoute
@@ -137,6 +147,7 @@ export interface FileRouteTypes {
     | '/studio'
     | '/marketing/$submissionId'
     | '/studio/$designId'
+    | '/studio/assets'
     | '/studio/inbox'
     | '/api/public/marketing-cleanup'
     | '/marketing/'
@@ -148,6 +159,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/marketing/$submissionId'
     | '/studio/$designId'
+    | '/studio/assets'
     | '/studio/inbox'
     | '/api/public/marketing-cleanup'
     | '/marketing'
@@ -162,6 +174,7 @@ export interface FileRouteTypes {
     | '/_authenticated/studio'
     | '/_authenticated/marketing/$submissionId'
     | '/_authenticated/studio/$designId'
+    | '/_authenticated/studio/assets'
     | '/_authenticated/studio/inbox'
     | '/api/public/marketing-cleanup'
     | '/_authenticated/marketing/'
@@ -248,6 +261,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedStudioDesignIdRouteImport
       parentRoute: typeof AuthenticatedStudioRoute
     }
+    '/_authenticated/studio/assets': {
+      id: '/_authenticated/studio/assets'
+      path: '/assets'
+      fullPath: '/studio/assets'
+      preLoaderRoute: typeof AuthenticatedStudioAssetsRouteImport
+      parentRoute: typeof AuthenticatedStudioRoute
+    }
     '/_authenticated/studio/inbox': {
       id: '/_authenticated/studio/inbox'
       path: '/inbox'
@@ -284,12 +304,14 @@ const AuthenticatedMarketingRouteWithChildren =
 
 interface AuthenticatedStudioRouteChildren {
   AuthenticatedStudioDesignIdRoute: typeof AuthenticatedStudioDesignIdRoute
+  AuthenticatedStudioAssetsRoute: typeof AuthenticatedStudioAssetsRoute
   AuthenticatedStudioInboxRoute: typeof AuthenticatedStudioInboxRoute
   AuthenticatedStudioIndexRoute: typeof AuthenticatedStudioIndexRoute
 }
 
 const AuthenticatedStudioRouteChildren: AuthenticatedStudioRouteChildren = {
   AuthenticatedStudioDesignIdRoute: AuthenticatedStudioDesignIdRoute,
+  AuthenticatedStudioAssetsRoute: AuthenticatedStudioAssetsRoute,
   AuthenticatedStudioInboxRoute: AuthenticatedStudioInboxRoute,
   AuthenticatedStudioIndexRoute: AuthenticatedStudioIndexRoute,
 }

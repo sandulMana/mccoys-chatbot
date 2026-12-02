@@ -60,6 +60,7 @@
     "eventsource-parser": "^4.1.2",
     "fast-png": "^8.0.0",
     "input-otp": "^1.4.2",
+    "jpeg-js": "^0.4.4",
     "lucide-react": "^0.575.0",
     "pdfjs-dist": "^6.5.438",
     "react": "^19.2.0",
