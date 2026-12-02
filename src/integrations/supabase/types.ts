@@ -216,7 +216,6 @@ export type Database = {
           png_path: string
           psd_path: string | null
           sender_email: string
-          sender_name: string
           status: string
           submitted_at: string
           submitted_by: string
@@ -240,7 +239,6 @@ export type Database = {
           png_path: string
           psd_path?: string | null
           sender_email: string
-          sender_name?: string
           status?: string
           submitted_at?: string
           submitted_by: string
@@ -263,7 +261,6 @@ export type Database = {
           png_path?: string
           psd_path?: string | null
           sender_email?: string
-          sender_name?: string
           status?: string
           submitted_at?: string
           submitted_by?: string
