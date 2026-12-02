@@ -48,7 +48,14 @@ function ago(iso: string) {
   if (m < 60) return `${m} min ago`;
   const h = Math.round(m / 60);
   if (h < 24) return `${h}h ago`;
-  return new Date(iso).toLocaleDateString(undefined, { weekday: "short" });
+  const date = new Date(iso);
+  // Within the last week a weekday is clear; anything older shows the actual date.
+  if (h < 24 * 7) return date.toLocaleDateString(undefined, { weekday: "short" });
+  return date.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    ...(date.getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}),
+  });
 }
 
 function StudioLayout() {

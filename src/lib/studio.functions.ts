@@ -152,7 +152,31 @@ export const generateVersion = createServerFn({ method: "POST" })
     if (!msgs?.length || msgs.at(-1)?.role !== "user") return { skipped: true };
     const deliverable = readDeliverable(msgs[0]?.content);
     const format = deliverable ? formatById(deliverable.formatId) : undefined;
-    const plan = await planFlyer(msgs.map((m: any) => ({ role: m.role, content: readDeliverable(m.content) ? describeDeliverable(readDeliverable(m.content) as DeliverableInput) : m.content })), format);
+    // Look up the SKU's product photo on mccoys.com while the AI plans the design.
+    const sku = typeof deliverable?.fields["sku"] === "string" ? deliverable.fields["sku"].trim() : "";
+    const productPhotoLookup = sku
+      ? import("./product-photo.server").then((m) => m.fetchProductPhoto(sku))
+      : Promise.resolve(null);
+    // Photo Library catalog (descriptions only) for the AI to choose from. Any error (for example
+    // before the library migration is applied) just means no library photos are offered.
+    const { data: libraryRows } = await supabase
+      .from("photo_library").select("id,category,description,tags,file_path").neq("description", "").limit(300);
+    const library = libraryRows ?? [];
+    const photoPathField = deliverable?.fields["photoPath"];
+    const plan = await planFlyer(
+      msgs.map((m: any) => ({ role: m.role, content: readDeliverable(m.content) ? describeDeliverable(readDeliverable(m.content) as DeliverableInput) : m.content })),
+      format,
+      library.map(({ id, category, description, tags }) => ({ id, category, description, tags })),
+      typeof photoPathField === "string" && Boolean(photoPathField),
+    );
+    // Download the library photos the AI chose; skip any that fail to load.
+    const chosen = await Promise.all(plan.library_photos.map(async (choice) => {
+      const row = library.find((r) => r.id === choice.id);
+      if (!row) return null;
+      const { data: file } = await supabase.storage.from("flyers").download(row.file_path);
+      return file ? { photo: file, use: choice.use } : null;
+    }));
+    const libraryPhotos = chosen.filter((c): c is NonNullable<typeof c> => c !== null);
 
     const origin = new URL(getRequest().url).origin;
     const logoRes = await fetch(`${origin}/mccoys-logo.png`);
@@ -166,7 +190,8 @@ export const generateVersion = createServerFn({ method: "POST" })
       if (photoError || !file) throw new Error("Your uploaded photo couldn't be loaded. Start a new design and upload it again.");
       photo = file;
     }
-    const bytes = await renderFlyer(plan.image_prompt, logo, format, photo);
+    const productPhoto = (await productPhotoLookup) ?? undefined;
+    const bytes = await renderFlyer(plan.image_prompt, logo, format, photo, productPhoto, libraryPhotos);
 
     const { count } = await supabase
       .from("design_versions").select("id", { count: "exact", head: true }).eq("design_id", data.designId);
@@ -180,6 +205,13 @@ export const generateVersion = createServerFn({ method: "POST" })
       design_id: data.designId, user_id: userId, version_number: vnum, image_path: path, checks,
     });
     if (ve) throw new Error(ve.message);
+    // Tell the manager once (on the first version) when their SKU had no product photo.
+    if (sku && !productPhoto && vnum === 1) {
+      await supabase.from("design_messages").insert({
+        design_id: data.designId, user_id: userId, role: "assistant",
+        content: `I couldn't find a product photo for SKU ${sku} on mccoys.com, so this design was made without it. Double-check the SKU if you expected the product photo.`,
+      });
+    }
     const { error: me } = await supabase.from("design_messages").insert({
       design_id: data.designId, user_id: userId, role: "assistant", content: plan.reply,
       adjustments: plan.adjustments, version_number: vnum,

@@ -3,7 +3,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { useState } from 'react';
-import { ArrowLeft, Check, CheckCircle2, Clock, Download, ExternalLink, Flag, FolderOpen, Grid2X2, Inbox, List, Loader2, LogOut, Search, Sparkles, Trash2, Upload, Users, X } from 'lucide-react';
+import { ArrowLeft, Check, CheckCircle2, Clock, Download, ExternalLink, Flag, FolderOpen, Grid2X2, Images, Inbox, List, Loader2, LogOut, Search, Sparkles, Trash2, Upload, Users, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -15,8 +15,9 @@ import { saveBase64File } from '@/lib/download-file';
 import { CHANGE_CATEGORIES, daysRemaining } from '@/lib/marketing-rules';
 import { AssetLibrary } from '@/components/AssetLibrary';
 import { ManagersView } from '@/components/ManagersView';
+import { PhotoLibrary } from '@/components/PhotoLibrary';
 
-type Folder = 'inbox' | 'approved' | 'needs_changes' | 'assets' | 'managers';
+type Folder = 'inbox' | 'approved' | 'needs_changes' | 'assets' | 'photos' | 'managers';
 const FOLDERS = [
   { id: 'inbox', title: 'Inbox', icon: Inbox },
   { id: 'needs_changes', title: 'Needs changes', icon: Flag },
@@ -97,6 +98,9 @@ export function MarketingDashboard({ folder = 'inbox', designId }: { folder?: Fo
         <Button variant="ghost" asChild className={`w-full justify-start border-l-2 px-2 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground md:px-3 ${folder === 'assets' ? 'border-sidebar-primary bg-sidebar-accent' : 'border-transparent'}`} title="Asset Library">
           <Link to="/marketing" search={{ folder: 'assets' }}><FolderOpen /><span className="hidden md:inline">Asset Library</span></Link>
         </Button>
+        <Button variant="ghost" asChild className={`w-full justify-start border-l-2 px-2 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground md:px-3 ${folder === 'photos' ? 'border-sidebar-primary bg-sidebar-accent' : 'border-transparent'}`} title="Photo Library">
+          <Link to="/marketing" search={{ folder: 'photos' }}><Images /><span className="hidden md:inline">Photo Library</span></Link>
+        </Button>
         <Button variant="ghost" asChild className={`w-full justify-start border-l-2 px-2 text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground md:px-3 ${folder === 'managers' ? 'border-sidebar-primary bg-sidebar-accent' : 'border-transparent'}`} title="Managers">
           <Link to="/marketing" search={{ folder: 'managers' }}><Users /><span className="hidden md:inline">Managers</span></Link>
         </Button></nav>
@@ -111,7 +115,7 @@ export function MarketingDashboard({ folder = 'inbox', designId }: { folder?: Fo
         <button onClick={signOut} aria-label="Sign out" className="hidden rounded p-1 hover:bg-sidebar-accent md:block"><LogOut className="h-4 w-4" /></button>
       </div>
     </aside>
-    <main className="flex min-w-0 flex-1 flex-col">{folder === 'assets' && !designId ? <AssetLibrary manage /> : folder === 'managers' && !designId ? (isLoading ? <div className="grid flex-1 place-items-center"><Loader2 className="size-6 animate-spin text-primary" /></div> : <ManagersView submissions={submissions} />) : <>
+    <main className="flex min-w-0 flex-1 flex-col">{folder === 'assets' && !designId ? <AssetLibrary manage /> : folder === 'photos' && !designId ? <PhotoLibrary /> :folder === 'managers' && !designId ? (isLoading ? <div className="grid flex-1 place-items-center"><Loader2 className="size-6 animate-spin text-primary" /></div> : <ManagersView submissions={submissions} />) : <>
       <header className="flex min-h-16 flex-wrap items-center justify-between gap-3 border-b bg-card px-4 py-3 md:px-7">
         {designId ? <div className="flex min-w-0 items-center gap-3"><Link to="/marketing" search={{ folder: activeFolder }} aria-label="Back to designs"><ArrowLeft className="size-4" /></Link><span className="hidden text-sm text-muted-foreground sm:inline">{title} /</span><span className="truncate text-sm font-semibold">{detail?.title ?? 'Design review'}</span>{detail && <Status row={detail} />}</div> : <label className="flex w-full max-w-md items-center gap-2 rounded-md bg-background px-3"><Search className="size-4 shrink-0 text-muted-foreground" /><Input aria-label="Search Designs" placeholder="Search Designs" value={search} onChange={e => setSearch(e.target.value)} className="border-0 bg-transparent shadow-none focus-visible:ring-0" /></label>}
         {designId ? <Button disabled={!detail || busy} onClick={() => detail && download([detail.id], 'psd')} title="Download the editable Photoshop file"><Download /> Download as PSD</Button> : <div className="flex rounded-md border p-0.5"><Button size="sm" variant={!grid ? 'ghost' : 'default'} onClick={() => setGrid(true)} aria-label="Grid view"><Grid2X2 /><span className="hidden sm:inline">Grid</span></Button><Button size="sm" variant={grid ? 'ghost' : 'default'} onClick={() => setGrid(false)} aria-label="List view"><List /><span className="hidden sm:inline">List</span></Button></div>}

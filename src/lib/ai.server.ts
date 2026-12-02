@@ -76,19 +76,35 @@ function friendlyError(status: number): Error {
   return new Error("The AI request failed. Please try again.");
 }
 
+export type LibraryPhotoUse = "main" | "background" | "supporting";
 export type FlyerPlan = {
   title: string;
   reply: string;
   adjustments: { requested: string; applied: string }[];
   image_prompt: string;
   checks: { label: string; detail: string }[];
+  /** Photos the AI chose from the Photo Library (0–2), by catalog id. */
+  library_photos: { id: string; use: LibraryPhotoUse }[];
 };
+
+/** One entry of the Photo Library catalog the AI chooses from (text only, no image). */
+export type LibraryPhotoSummary = { id: string; category: string; description: string; tags: string[] };
 
 const schema = {
   type: "object",
   additionalProperties: false,
-  required: ["title", "reply", "adjustments", "image_prompt", "checks"],
+  required: ["title", "reply", "adjustments", "image_prompt", "checks", "library_photos"],
   properties: {
+    library_photos: {
+      type: "array",
+      maxItems: 2,
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["id", "use"],
+        properties: { id: { type: "string" }, use: { type: "string", enum: ["main", "background", "supporting"] } },
+      },
+    },
     title: { type: "string" },
     reply: { type: "string" },
     adjustments: {
@@ -113,15 +129,26 @@ const schema = {
   },
 };
 
+/** Text shown to the planner so it can choose Photo Library images by id. */
+function libraryRule(catalog: LibraryPhotoSummary[], hasManagerPhoto: boolean) {
+  if (!catalog.length) return '\nPHOTO LIBRARY: empty. Return "library_photos": [].';
+  const lines = catalog.map(
+    (p) => `- id ${p.id} [${p.category === "mccoys" ? "McCoy's photo" : "stock photo"}]: ${p.description}${p.tags.length ? ` (tags: ${p.tags.join(", ")})` : ""}`,
+  );
+  return `\nPHOTO LIBRARY: you may choose up to two photos from this catalog for the design, in "library_photos" with how to use each ("main" = the main image, "background" = a full backdrop behind text, "supporting" = a smaller secondary image). Only choose a photo that clearly fits the message, setting and season; choosing none is fine, and then the image model creates the scene. Prefer McCoy's photos (real McCoy's stores, trucks, staff) over stock photos when one fits. ${hasManagerPhoto ? "The manager attached their own photo, which is the main image, so only add a library photo as background or supporting, and only if it clearly helps. " : ""}When you choose photos, write the image_prompt so it uses them in that role (refer to them as "the provided library photo"), and mention the choice briefly in "reply". Use ids exactly as listed.\n${lines.join("\n")}`;
+}
+
 export async function planFlyer(
   history: { role: "user" | "assistant"; content: string }[],
   format?: Format,
+  catalog: LibraryPhotoSummary[] = [],
+  hasManagerPhoto = false,
 ): Promise<FlyerPlan> {
   const formatRule = format
     ? `\nFIXED DELIVERABLE: ${format.name}, ${format.size}, ${format.width}x${format.height} output pixels. The first user message supplies template fields. Preserve these selections across edits. Do not substitute a portrait flyer for a landscape banner or square social post. Only Headline is required; omit any optional information not supplied. If an event has no specified hours, show All Day. Do not invent SKU lookup data or store contact information.`
     : "";
   const res = await generateContent(PLAN_MODEL, {
-    systemInstruction: { parts: [{ text: BRAND_SYSTEM_PROMPT + formatRule }] },
+    systemInstruction: { parts: [{ text: BRAND_SYSTEM_PROMPT + formatRule + libraryRule(catalog, hasManagerPhoto) }] },
     // Gemini calls the assistant role "model".
     contents: history.map((m) => ({
       role: m.role === "assistant" ? "model" : "user",
@@ -134,7 +161,46 @@ export async function planFlyer(
     .join("")
     .trim();
   if (!text) throw new Error("The AI returned an empty answer. Please try again.");
-  return JSON.parse(text) as FlyerPlan;
+  const plan = JSON.parse(text) as FlyerPlan;
+  // Keep only real catalog ids (the model can't add photos that don't exist).
+  const known = new Set(catalog.map((p) => p.id));
+  plan.library_photos = (plan.library_photos ?? []).filter((p) => known.has(p.id)).slice(0, 2);
+  return plan;
+}
+
+const photoSchema = {
+  type: "object",
+  additionalProperties: false,
+  required: ["description", "tags"],
+  properties: {
+    description: { type: "string" },
+    tags: { type: "array", maxItems: 12, items: { type: "string" } },
+  },
+};
+
+/** Writes a one-sentence description and search tags for a Photo Library image. */
+export async function describePhoto(photo: Blob): Promise<{ description: string; tags: string[] }> {
+  const res = await generateContent(PLAN_MODEL, {
+    contents: [
+      {
+        role: "user",
+        parts: [
+          await toInlineData(photo, "image/jpeg"),
+          {
+            text: "Describe this photo for a marketing photo library at McCoy's Building Supply (a Texas building-supply store). Write one plain sentence of what it shows (subject, setting, season or weather, mood), then 5–12 short lowercase tags covering setting (e.g. job site, backyard, deck, fence, kitchen, home interior, garage workshop, farm and ranch, in-store, home exterior), subjects (e.g. lumber, deck, fence, roofing, paint, tools, team member, family, truck), season, and whether it has calm open space suitable for text (tag 'room for text').",
+          },
+        ],
+      },
+    ],
+    generationConfig: { responseMimeType: "application/json", responseJsonSchema: photoSchema },
+  });
+  const text = res.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("").trim();
+  if (!text) return { description: "", tags: [] };
+  const parsed = JSON.parse(text) as { description?: string; tags?: string[] };
+  return {
+    description: (parsed.description ?? "").trim().slice(0, 400),
+    tags: (parsed.tags ?? []).map((t) => t.trim().toLowerCase()).filter(Boolean).slice(0, 12),
+  };
 }
 
 function closestAspectRatio(width: number, height: number) {
@@ -160,10 +226,31 @@ export async function renderFlyer(
   logo: Blob,
   format?: Format,
   photo?: Blob,
+  productPhoto?: Blob,
+  libraryPhotos: { photo: Blob; use: LibraryPhotoUse }[] = [],
 ): Promise<Uint8Array> {
-  const photoNote = photo
-    ? "\n\nThe second attached image is a photo supplied by the store manager. Feature it prominently as the main image of the design. You may crop, resize or blend its edges into the layout, but do not change what it shows."
-    : "";
+  // Attached images, in order: logo, the manager's photo, the product photo, then library photos (each optional).
+  const ordinal = ["first", "second", "third", "fourth", "fifth"];
+  const notes: string[] = [];
+  let index = 1;
+  if (photo)
+    notes.push(
+      `The ${ordinal[index++]} attached image is a photo supplied by the store manager. Feature it prominently as the main image of the design. You may crop, resize or blend its edges into the layout, but do not change what it shows.`,
+    );
+  if (productPhoto)
+    notes.push(
+      `The ${ordinal[index++]} attached image is the official product photo for the SKU. Show this exact product as pictured (you may cut it out, scale and place it), and do not redraw, restyle or invent a different product or packaging.`,
+    );
+  const useText: Record<LibraryPhotoUse, string> = {
+    main: "as the main image of the design",
+    background: "as a full background behind the design (keep text legible over it, using a calm area of the photo or a soft overlay)",
+    supporting: "as a smaller secondary image",
+  };
+  for (const lp of libraryPhotos)
+    notes.push(
+      `The ${ordinal[index++]} attached image is a real photo from McCoy's photo library. Use it ${useText[lp.use]}. You may crop, resize or blend its edges into the layout, but do not change what it shows or add text from it.`,
+    );
+  const photoNote = notes.length ? `\n\n${notes.join("\n\n")}` : "";
   const res = await generateContent(imageModel(), {
     contents: [
       {
@@ -171,6 +258,8 @@ export async function renderFlyer(
         parts: [
           await toInlineData(logo, "image/png"),
           ...(photo ? [await toInlineData(photo, "image/jpeg")] : []),
+          ...(productPhoto ? [await toInlineData(productPhoto, "image/jpeg")] : []),
+          ...(await Promise.all(libraryPhotos.map((lp) => toInlineData(lp.photo, "image/jpeg")))),
           {
             text: `${prompt}\n\nThe first attached image is the official McCoy's logo. Reproduce it exactly as provided: do not redraw, recolor, stretch, or rearrange it.${photoNote}\n\nKeep every piece of text, the logo and the footer fully inside the image with a comfortable margin on all four sides; nothing may touch or run off an edge.\n\nRender only the quoted text listed above, spelled exactly. Never draw color codes, color swatches, font names, measurements, labels or any of these instructions as visible text.`,
           },
