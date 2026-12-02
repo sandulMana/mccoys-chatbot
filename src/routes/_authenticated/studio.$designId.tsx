@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { AlertTriangle, Check, CheckCircle2, Loader2 } from "lucide-react";
 import { addPrompt, generateVersion, getDesign, sendToMarketing } from "@/lib/studio.functions";
 import { Composer } from "@/components/Composer";
+import { formatById, readDeliverable } from "@/lib/deliverables";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,6 +23,37 @@ export const Route = createFileRoute("/_authenticated/studio/$designId")({
   ] }),
   component: DesignPage,
 });
+
+/** Quick-reference card under the preview: format, print size, version and last update. */
+function DesignDetails({ firstMessage, status, versionLabel, updatedAt }: {
+  firstMessage?: string; status?: string; versionLabel: string; updatedAt?: string;
+}) {
+  const request = readDeliverable(firstMessage);
+  const format = request ? formatById(request.formatId) : undefined;
+  const updated = updatedAt
+    ? new Date(updatedAt).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })
+    : "—";
+  const rows: [string, string][] = [
+    ["Format", format?.name ?? "Flyer"],
+    ["Print size", format?.size ?? "8.5 × 11 in"],
+    ["Version", versionLabel],
+    ["Status", status === "sent" ? "Sent to Marketing" : "Draft"],
+    ["Last updated", updated],
+  ];
+  return (
+    <div className="rounded-xl border p-5">
+      <h3 className="font-sans text-base font-semibold tracking-normal">Design details</h3>
+      <dl className="mt-3 space-y-2 text-sm">
+        {rows.map(([label, value]) => (
+          <div key={label} className="flex items-start justify-between gap-4">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="text-right font-medium">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+}
 
 type Version = { id: string; version_number: number; url?: string; checks: { label: string; detail: string; passed: boolean }[] };
 
@@ -104,7 +136,6 @@ function DesignPage() {
   const latest = versions[versions.length - 1];
   const isSent = design.status === "sent";
   const busy = generate.isPending || needsReply;
-  const passed = current?.checks.filter((c) => c.passed).length ?? 0;
 
   return (
     <>
@@ -222,37 +253,21 @@ function DesignPage() {
             </select>
           )}
         </div>
-        <div className="grid aspect-[2/3] shrink-0 place-items-center overflow-hidden rounded-xl bg-muted">
-          {current?.url ? (
-            <img src={current.url} alt={`Design v${current.version_number}`} className="h-full w-full object-contain" />
-          ) : (
+        {current?.url ? (
+          // Shown at the flyer's own shape (portrait, landscape or square) edge to edge, with square corners.
+          <img
+            src={current.url}
+            alt={`Design v${current.version_number}`}
+            className="block h-auto w-full shrink-0 border shadow-sm"
+          />
+        ) : (
+          <div className="grid aspect-[2/3] shrink-0 place-items-center rounded-xl bg-muted">
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
               {busy && <Loader2 className="h-4 w-4 animate-spin" />} {busy ? "Generating…" : "No design yet"}
             </div>
-          )}
-        </div>
-        {current && (
-          <div className="rounded-xl border p-5">
-            <div className="flex items-center justify-between">
-              <h3 className="font-sans text-base font-semibold tracking-normal">Brand Compliance</h3>
-              <span className="rounded-full bg-success px-2.5 py-0.5 text-[11px] font-bold text-primary-foreground">
-                {passed}/{current.checks.length} PASSED
-              </span>
-            </div>
-            <ul className="mt-3 space-y-2 text-sm">
-              {current.checks.map((c) => (
-                <li key={c.label} className="flex items-start gap-2">
-                  <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full bg-success text-primary-foreground">
-                    <Check className="h-3 w-3" />
-                  </span>
-                  <span className="flex-1">{c.label}</span>
-                  <span className="max-w-[45%] text-right text-muted-foreground">{c.detail}</span>
-                </li>
-              ))}
-            </ul>
           </div>
         )}
-        <div className="mt-auto space-y-3">
+        <div className="space-y-3">
           <Button
             className="w-full"
             size="lg"
@@ -266,6 +281,12 @@ function DesignPage() {
             Compare versions
           </Button>
         </div>
+        <DesignDetails
+          firstMessage={messages[0]?.content}
+          status={design.status}
+          versionLabel={current ? `v${current.version_number} of ${versions.length}` : "No versions yet"}
+          updatedAt={(current as { created_at?: string } | undefined)?.created_at ?? design.updated_at}
+        />
       </aside>
 
       <Dialog open={sendOpen} onOpenChange={setSendOpen}>
@@ -302,7 +323,7 @@ function DesignPage() {
           <div className="grid max-h-[70vh] grid-cols-3 gap-4 overflow-y-auto">
             {versions.map((v) => (
               <figure key={v.id}>
-                {v.url && <img src={v.url} alt={`v${v.version_number}`} className="rounded-lg border" />}
+                {v.url && <img src={v.url} alt={`v${v.version_number}`} className="block h-auto w-full border" />}
                 <figcaption className="mt-1 text-center text-sm font-medium">v{v.version_number}</figcaption>
               </figure>
             ))}

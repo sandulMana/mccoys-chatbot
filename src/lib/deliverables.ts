@@ -38,13 +38,15 @@ export function formatById(id: string) {
   if (!format) throw new Error('Choose a deliverable format.');
   return format;
 }
-export type DeliverableInput = { formatId: string; headline: string; fields: Record<string, string | boolean> };
+/** Manager photos live at "<userId>/photos/<uuid>.<ext>" in the flyers bucket. */
+export const PHOTO_PATH = /^[0-9a-f-]{36}\/photos\/[0-9a-f-]{36}\.(png|jpg|webp)$/;
+export type DeliverableInput ={ formatId: string; headline: string; fields: Record<string, string | boolean> };
 const inputSchema = z.object({ formatId: z.string(), headline: z.string().trim().min(1, 'Headline is required.').max(200), fields: z.record(z.union([z.string().trim().max(1000), z.boolean()])) });
 export function validateDeliverable(input: DeliverableInput): DeliverableInput {
   const parsed = inputSchema.parse(input);
   const format = formatById(parsed.formatId);
   const fields: Record<string, string | boolean> = {};
-  const extra = ['startDate','endDate','startTime','endTime','customSetting','storeName','storeAddress','storePhone'];
+  const extra = ['startDate','endDate','startTime','endTime','customSetting','storeName','storeAddress','storePhone','photoPath','website'];
   for (const key of Object.keys(parsed.fields)) {
     if (!format.fields.includes(key as Field) && !extra.includes(key)) throw new Error(`${key} is not available for ${format.name}.`);
   }
@@ -73,6 +75,11 @@ export function validateDeliverable(input: DeliverableInput): DeliverableInput {
   for (const key of ['startTime','endTime']) if (fields[key] && !/^\d{2}:\d{2}$/.test(String(fields[key]))) throw new Error('Choose a valid time.');
   if (fields['setting'] === 'Other (type your own)') copy('customSetting');
   if (fields['location'] === 'Specific Store') for (const key of ['storeName','storeAddress','storePhone']) copy(key);
+  // Optional "Include mccoys.com" checkbox (any format); only a checked box is kept.
+  if (parsed.fields['website'] === true) fields['website'] = true;
+  // Optional manager photo (any format): a storage path in the uploader's own photos folder.
+  copy('photoPath');
+  if (fields['photoPath'] && !PHOTO_PATH.test(String(fields['photoPath']))) throw new Error('That photo could not be used. Please upload it again.');
   return { ...parsed, fields };
 }
 const PREFIX = 'McCoy’s Deliverable Request\n';
@@ -81,9 +88,60 @@ export function readDeliverable(content?: string): DeliverableInput | undefined 
   if (!content?.startsWith(PREFIX)) return;
   try { return validateDeliverable(JSON.parse(content.slice(PREFIX.length))); } catch { return; }
 }
+/** "2027-01-16" -> "January 16, 2027" (UTC so the day never shifts by timezone). */
+function formatDate(iso: string) {
+  const [y = 0, m = 1, d = 1] = iso.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric', year: 'numeric' });
+}
+/** "19:00" -> "7:00 PM" */
+function formatTime(hhmm: string) {
+  const [h = 0, min = 0] = hhmm.split(':').map(Number);
+  return `${h % 12 || 12}:${String(min).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+/**
+ * Turns a form request into plain, human-readable lines for the AI. Only details the
+ * manager actually supplied are listed; raw keys, ISO dates and unchecked boxes are never
+ * passed through, so the AI has nothing to misread or fill in.
+ */
 export function describeDeliverable(input: DeliverableInput) {
   const format = formatById(input.formatId);
+  const f = input.fields;
+  const text = (key: string) => (typeof f[key] === 'string' && f[key] ? String(f[key]) : '');
   const lines = [`Format: ${format.name}`, `Size: ${format.size}`, `Headline: ${input.headline}`];
-  for (const [key,value] of Object.entries(input.fields)) lines.push(`${FIELDS[key as Field] ?? key}: ${value}`);
+  const add = (label: string, value: string) => { if (value) lines.push(`${label}: ${value}`); };
+
+  add('Supporting Text', text('supportingText'));
+  add('Marketing Option', text('marketingOption'));
+  add('Product Name', text('productName'));
+  add('SKU', text('sku'));
+  add('Price', text('price'));
+  add('Sponsor', text('sponsor'));
+
+  const duration = text('dateDuration');
+  if (duration === 'Single Date' && text('startDate')) add('Date', formatDate(text('startDate')));
+  else if (duration === 'Date Range' && text('startDate') && text('endDate'))
+    add('Dates', `${formatDate(text('startDate'))} – ${formatDate(text('endDate'))}`);
+  else if (duration === 'While Supplies Last' || duration === 'Ongoing') add('Duration', duration);
+
+  if (text('time') === 'All Day') add('Hours', 'All Day');
+  else if (text('time') === 'Set Start and End Time' && text('startTime') && text('endTime'))
+    add('Hours', `${formatTime(text('startTime'))} – ${formatTime(text('endTime'))}`);
+
+  if (text('location') === 'All Stores') add('Location', 'All Stores');
+  else if (text('location') === 'Specific Store') {
+    add('Store', text('storeName'));
+    add('Store Address', text('storeAddress'));
+    add('Store Phone', text('storePhone'));
+  }
+
+  add('Season/Occasion', text('season'));
+  const setting = text('setting') === 'Other (type your own)' ? text('customSetting') : text('setting');
+  add('Setting (background scene, not text)', setting);
+  if (f['onlineOrdering'] === true) add('Online Ordering', 'Available – say "Order Online" without a website address');
+  if (f['website'] === true) add('Website', 'mccoys.com – show exactly "mccoys.com"');
+  if (text('photoPath')) add('Manager Photo', 'Provided – feature the manager’s attached photo as the main image of the design');
+
+  lines.push('', 'Only the details listed above may appear on the design. Leave off anything not listed (no invented dates, hours, websites, online ordering, SKUs, sponsors, addresses or phone numbers).');
   return lines.join('\n');
 }

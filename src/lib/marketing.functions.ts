@@ -3,17 +3,46 @@ import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { validateReviewFile } from './marketing-rules';
 import { readDeliverable, formatById } from './deliverables';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Database } from '@/integrations/supabase/types';
+
+type UserClient = SupabaseClient<Database>;
+
+/**
+ * Service-role client, only when its key is configured (Lovable Cloud). It is a fallback for
+ * legacy submissions whose files sit in the original owner's private folder.
+ */
+async function adminClientIfConfigured() {
+  if (!process.env['SUPABASE_SERVICE_ROLE_KEY']) return null;
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  return supabaseAdmin;
+}
+
+/** Signed preview URL using the signed-in user's own access first (storage RLS), then the admin fallback. */
+async function signedFlyerUrl(supabase: UserClient, path: string): Promise<string | null> {
+  const own = await supabase.storage.from('flyers').createSignedUrl(path, 3600);
+  if (own.data?.signedUrl) return own.data.signedUrl;
+  const admin = await adminClientIfConfigured();
+  if (!admin) return null;
+  const { data } = await admin.storage.from('flyers').createSignedUrl(path, 3600);
+  return data?.signedUrl ?? null;
+}
+
+/** Downloads a flyer file with the user's own access first, then the admin fallback. */
+async function downloadFlyerFile(supabase: UserClient, path: string): Promise<Uint8Array> {
+  const own = await supabase.storage.from('flyers').download(path);
+  if (own.data) return new Uint8Array(await own.data.arrayBuffer());
+  const admin = await adminClientIfConfigured();
+  if (!admin) throw new Error(own.error?.message ?? 'File not found.');
+  const file = await admin.storage.from('flyers').download(path);
+  if (file.error) throw new Error(file.error.message);
+  return new Uint8Array(await file.data.arrayBuffer());
+}
 
 export const listMarketing = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const { data, error } = await context.supabase.from('marketing_submissions').select('*').order('submitted_at', { ascending: false });
   if (error) throw new Error(error.message);
-  return Promise.all((data ?? []).map(async (row) => {
-    // Legacy submissions reference the original owner's private image; authorize through the shared submission first.
-    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-    const { data: url, error: signingError } = await supabaseAdmin.storage.from('flyers').createSignedUrl(row.png_path, 3600);
-    if (signingError) throw new Error(signingError.message);
-    return { ...row, url: url?.signedUrl ?? null };
-  }));
+  return Promise.all((data ?? []).map(async (row) => ({ ...row, url: await signedFlyerUrl(context.supabase, row.png_path) })));
 });
 
 export const getMarketingAudit = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth])
@@ -48,12 +77,8 @@ export const downloadMarketing = createServerFn({ method: 'POST' }).middleware([
   .handler(async ({ context, data }) => {
     const { data: row, error } = await context.supabase.from('marketing_submissions').select('*').eq('id', data.id).single();
     if (error || !row) throw new Error('Submission not found.');
-    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     const path = data.kind === 'psd' ? row.psd_path : row.png_path; // PDFs are generated from the PNG
-    let bytes: Uint8Array;
-    const file = await supabaseAdmin.storage.from('flyers').download(path ?? row.png_path);
-    if (file.error) throw new Error(file.error.message);
-    bytes = new Uint8Array(await file.data.arrayBuffer());
+    let bytes = await downloadFlyerFile(context.supabase, path ?? row.png_path);
     if (!path && data.kind === 'psd') { const { pngToPsd } = await import('./psd.server'); bytes = pngToPsd(bytes); }
     if (data.kind === 'pdf') { const { pngToPdf } = await import('./pdf.server'); bytes = await pngToPdf(bytes); }
     const { Buffer } = await import('node:buffer');
@@ -97,21 +122,21 @@ export const uploadMarketingRevision = createServerFn({ method: 'POST' }).middle
     await context.supabase.from('marketing_audit_events').insert({ submission_id: id, actor_id: context.userId, action: 'edited version uploaded' });
     return { ok: true };
   });
+/** Each manager's Approved Inbox: only designs they submitted themselves. */
 export const listManagerInbox = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
-  const { data, error } = await context.supabase.from('marketing_submissions').select('*').eq('status', 'approved').order('approved_at', { ascending: false });
+  const { data, error } = await context.supabase.from('marketing_submissions').select('*')
+    .eq('status', 'approved').eq('submitted_by', context.userId).order('approved_at', { ascending: false });
   if (error) throw new Error(error.message);
-  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-  const items = await Promise.all((data ?? []).map(async (row) => {
-    const { data: url } = await supabaseAdmin.storage.from('flyers').createSignedUrl(row.png_path, 3600);
-    return { ...row, url: url?.signedUrl ?? null };
-  }));
+  const items = await Promise.all((data ?? []).map(async (row) => ({ ...row, url: await signedFlyerUrl(context.supabase, row.png_path) })));
   return { items, unread: items.filter((row) => !row.manager_seen_at).length };
 });
 
 export const markInboxSeen = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((input: { ids: string[] }) => z.object({ ids: z.array(z.string().uuid()).min(1).max(100) }).parse(input))
   .handler(async ({ context, data }) => {
-    const { error } = await context.supabase.from('marketing_submissions').update({ manager_seen_at: new Date().toISOString() }).in('id', data.ids).is('manager_seen_at', null);
+    // Only the submitting manager's own inbox items can be marked as seen.
+    const { error } = await context.supabase.from('marketing_submissions').update({ manager_seen_at: new Date().toISOString() })
+      .in('id', data.ids).eq('submitted_by', context.userId).is('manager_seen_at', null);
     if (error) throw new Error(error.message);
     return { ok: true };
   });

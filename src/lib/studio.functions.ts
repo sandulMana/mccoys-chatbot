@@ -95,6 +95,8 @@ export const createDesign = createServerFn({ method: "POST" })
   .inputValidator((d: { deliverable: DeliverableInput }) => ({ deliverable: validateDeliverable(d.deliverable) }))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
+    const photoPath = data.deliverable.fields["photoPath"];
+    if (typeof photoPath === "string" && !photoPath.startsWith(`${userId}/photos/`)) throw new Error("That photo could not be used. Please upload it again.");
     const { data: design, error } = await supabase
       .from("designs").insert({ user_id: userId, title: data.deliverable.headline.slice(0, 120) }).select("id").single();
     if (error) throw new Error(error.message);
@@ -102,6 +104,25 @@ export const createDesign = createServerFn({ method: "POST" })
       .from("design_messages").insert({ design_id: design.id, user_id: userId, role: "user", content: serializeDeliverable(data.deliverable) });
     if (e2) throw new Error(e2.message);
     return { id: design.id as string };
+  });
+
+const PHOTO_TYPES: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
+export const PHOTO_MAX_BYTES = 10 * 1024 * 1024;
+
+/** Stores a manager's optional photo in their own folder and returns its path for the design request. */
+export const uploadDesignPhoto = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: FormData) => { if (!(input instanceof FormData)) throw new Error("Choose a photo."); return input; })
+  .handler(async ({ data, context }) => {
+    const file = data.get("photo");
+    if (!(file instanceof File) || file.size === 0) throw new Error("Choose a photo.");
+    if (file.size > PHOTO_MAX_BYTES) throw new Error("Photos must be 10 MB or smaller.");
+    const ext = PHOTO_TYPES[file.type];
+    if (!ext) throw new Error("Upload a JPG, PNG or WebP photo.");
+    const path = `${context.userId}/photos/${crypto.randomUUID()}.${ext}`;
+    const { error } = await context.supabase.storage.from("flyers").upload(path, file, { contentType: file.type });
+    if (error) throw new Error(error.message);
+    return { path };
   });
 
 export const addPrompt = createServerFn({ method: "POST" })
@@ -137,7 +158,15 @@ export const generateVersion = createServerFn({ method: "POST" })
     const logoRes = await fetch(`${origin}/mccoys-logo.png`);
     if (!logoRes.ok) throw new Error("Logo file missing");
     const logo = new Blob([await logoRes.arrayBuffer()], { type: "image/png" });
-    const bytes = await renderFlyer(plan.image_prompt, logo, format);
+    // Optional photo the manager uploaded with the request; kept for every later edit too.
+    const photoPath = deliverable?.fields["photoPath"];
+    let photo: Blob | undefined;
+    if (typeof photoPath === "string" && photoPath) {
+      const { data: file, error: photoError } = await supabase.storage.from("flyers").download(photoPath);
+      if (photoError || !file) throw new Error("Your uploaded photo couldn't be loaded. Start a new design and upload it again.");
+      photo = file;
+    }
+    const bytes = await renderFlyer(plan.image_prompt, logo, format, photo);
 
     const { count } = await supabase
       .from("design_versions").select("id", { count: "exact", head: true }).eq("design_id", data.designId);

@@ -3,7 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { toast } from "sonner";
 import { FileText } from "lucide-react";
-import { createDesign } from "@/lib/studio.functions";
+import { createDesign, uploadDesignPhoto } from "@/lib/studio.functions";
 import { DeliverableForm } from "@/components/DeliverableForm";
 import type { DeliverableInput } from "@/lib/deliverables";
 import { BrandKit } from "@/components/BrandKit";
@@ -22,12 +22,19 @@ export const Route = createFileRoute("/_authenticated/studio/")({
 
 function NewDesign() {
   const create = useServerFn(createDesign);
+  const uploadPhoto = useServerFn(uploadDesignPhoto);
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
 
-  async function start(deliverable: DeliverableInput) {
+  async function start(deliverable: DeliverableInput, photo: File | null) {
     setBusy(true);
     try {
+      if (photo) {
+        const form = new FormData();
+        form.set("photo", photo);
+        const { path } = await uploadPhoto({ data: form });
+        deliverable = { ...deliverable, fields: { ...deliverable.fields, photoPath: path } };
+      }
       const { id } = await create({ data: { deliverable } });
       navigate({ to: "/studio/$designId", params: { designId: id } });
     } catch (e: any) {
