@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { decode, encode } from 'fast-png';
-import { FORMATS, OPTIONS, MARKETING_OPTIONS, currentSeason, serializeDeliverable, readDeliverable, validateDeliverable, describeDeliverable } from '@/lib/deliverables';
+import { FORMATS, OPTIONS, PURPOSES, currentSeason, serializeDeliverable, readDeliverable, validateDeliverable, describeDeliverable } from '@/lib/deliverables';
 import { fitDeliverableImage } from '@/lib/deliverable-image.server';
 import { addDisclaimerFooter } from '@/lib/disclaimer-footer.server';
 
@@ -8,9 +8,9 @@ const fieldLists = [
   ['store-flyers', ['supportingText','marketingOption','dateDuration','time','location','sponsor','sku','productName','price','season','setting','onlineOrdering']],
   ['bag-stuffer', ['supportingText','marketingOption','dateDuration','time','location','sponsor','sku','productName','price','season','onlineOrdering']],
   ['banner', ['supportingText','marketingOption','dateDuration','sku','productName','season','setting']],
-  ['counter-card', ['supportingText','dateDuration','time','location','sponsor','sku','productName']],
-  ['social-media', ['supportingText','dateDuration','time','location','sponsor','sku','productName','price','season','onlineOrdering']],
-  ['sandwich-board', ['supportingText','dateDuration','time','location','sponsor','sku','productName','price','onlineOrdering']],
+  ['counter-card', ['supportingText','marketingOption','dateDuration','time','location','sponsor','sku','productName']],
+  ['social-media', ['supportingText','marketingOption','dateDuration','time','location','sponsor','sku','productName','price','season','onlineOrdering']],
+  ['sandwich-board', ['supportingText','marketingOption','dateDuration','time','location','sponsor','sku','productName','price','onlineOrdering']],
 ] as const;
 describe('Deliverable template rules', () => {
   it.each(fieldLists)('%s has exactly the optional fields in the guide', (id, fields) => {
@@ -28,11 +28,12 @@ describe('Deliverable template rules', () => {
     expect([2,5,8,11].map(m => currentSeason(new Date(2026,m,15)))).toEqual(['Spring','Summer','Fall','Winter']);
     expect(currentSeason(new Date(2026,10,15))).toBe('Fall');
   });
-  it('restricts marketing options to applicable formats', () => {
-    expect(MARKETING_OPTIONS).toHaveLength(14);
-    expect(MARKETING_OPTIONS.filter(o => o.formats.includes('banner')).map(o => o.name)).toEqual(['Deer Corn/Mulch','Military Discount']);
-    expect(MARKETING_OPTIONS.filter(o => o.formats.includes('bag-stuffer')).map(o => o.name)).toEqual(['Free Delivery']);
-    expect(() => validateDeliverable({ formatId: 'banner', headline: 'Review Us', fields: { marketingOption: 'Google Reviews' } })).toThrow();
+  it('offers the same purposes on every format and keeps old designs readable', () => {
+    expect(PURPOSES).toContain('Event Promotion');
+    expect(PURPOSES).toContain('Bucket Fill');
+    for (const format of FORMATS) expect(validateDeliverable({ formatId: format.id, headline: 'Sale', fields: { marketingOption: 'Bundle Sale' } }).fields['marketingOption']).toBe('Bundle Sale');
+    expect(validateDeliverable({ formatId: 'store-flyers', headline: 'Old', fields: { marketingOption: 'Build-A-Bucket' } }).fields['marketingOption']).toBe('Build-A-Bucket');
+    expect(() => validateDeliverable({ formatId: 'banner', headline: 'Sale', fields: { marketingOption: 'Something else' } })).toThrow();
   });
   it('provides the guide’s date and time options', () => {
     expect(OPTIONS.dateDuration).toEqual(['Single Date','Date Range','While Supplies Last','Ongoing']);

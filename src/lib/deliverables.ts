@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 export const FIELDS = {
-  supportingText: 'Supporting Text', marketingOption: 'Marketing Option', dateDuration: 'Date/Duration',
+  supportingText: 'Supporting Text', marketingOption: 'Purpose', dateDuration: 'Date/Duration',
   time: 'Time', location: 'Location', sponsor: 'Sponsor', sku: 'SKU', productName: 'Product Name',
   price: 'Price', season: 'Season/Occasion', setting: 'Setting', onlineOrdering: 'Online Ordering',
 } as const;
@@ -11,9 +11,9 @@ export const FORMATS: Format[] = [
   { id: 'store-flyers', name: 'Store Flyers', size: '8.75 × 11.25 in', width: 2625, height: 3375, renderSize: '1408x1808', fields: ['supportingText','marketingOption','dateDuration','time','location','sponsor','sku','productName','price','season','setting','onlineOrdering'] },
   { id: 'bag-stuffer', name: 'Bag Stuffer', size: '4.25 × 5.5 in · 4-up on 8.5 × 11 in', width: 1275, height: 1650, renderSize: '1280x1648', fields: ['supportingText','marketingOption','dateDuration','time','location','sponsor','sku','productName','price','season','onlineOrdering'] },
   { id: 'banner', name: 'Banner', size: '2550 × 1350 px · 8.5 × 4.5 in', width: 2550, height: 1350, renderSize: '2544x1344', fields: ['supportingText','marketingOption','dateDuration','sku','productName','season','setting'] },
-  { id: 'counter-card', name: 'Counter Card', size: '5 × 7 in', width: 1500, height: 2100, renderSize: '1504x2096', fields: ['supportingText','dateDuration','time','location','sponsor','sku','productName'] },
-  { id: 'social-media', name: 'Social Media', size: '1500 × 1500 px', width: 1500, height: 1500, renderSize: '1504x1504', fields: ['supportingText','dateDuration','time','location','sponsor','sku','productName','price','season','onlineOrdering'] },
-  { id: 'sandwich-board', name: 'Sandwich Board', size: '8.5 × 11 in', width: 2550, height: 3300, renderSize: '1392x1808', fields: ['supportingText','dateDuration','time','location','sponsor','sku','productName','price','onlineOrdering'] },
+  { id: 'counter-card', name: 'Counter Card', size: '5 × 7 in', width: 1500, height: 2100, renderSize: '1504x2096', fields: ['supportingText','marketingOption','dateDuration','time','location','sponsor','sku','productName'] },
+  { id: 'social-media', name: 'Social Media', size: '1500 × 1500 px', width: 1500, height: 1500, renderSize: '1504x1504', fields: ['supportingText','marketingOption','dateDuration','time','location','sponsor','sku','productName','price','season','onlineOrdering'] },
+  { id: 'sandwich-board', name: 'Sandwich Board', size: '8.5 × 11 in', width: 2550, height: 3300, renderSize: '1392x1808', fields: ['supportingText','marketingOption','dateDuration','time','location','sponsor','sku','productName','price','onlineOrdering'] },
 ];
 export const OPTIONS = {
   season: ['Spring','Summer','Fall','Winter'],
@@ -22,13 +22,15 @@ export const OPTIONS = {
   time: ['All Day','Set Start and End Time'],
   location: ['All Stores','Specific Store'],
 };
-export const MARKETING_OPTIONS = [
-  { name: 'Free Delivery', formats: ['store-flyers','bag-stuffer'] },
-  { name: 'Google Reviews', formats: ['store-flyers'] },
-  { name: 'Deer Corn/Mulch', formats: ['store-flyers','banner'] },
-  { name: 'Military Discount', formats: ['store-flyers','banner'] },
-  ...["McCoy's App",'Loyalty Program','Stihl Tech & Servicing','Home Maintenance Checklist','Farm & Ranch FFA Discount','Raffle Related (Ex: BBQ Pit Raffle)','Customer Feedback Survey','Build-A-Bucket','Selling our Services',"McCoy's Card"].map(name => ({ name, formats: ['store-flyers'] })),
+/** What the piece of marketing is for (the form's "Purpose" dropdown; stored as `marketingOption`). */
+export const PURPOSES = [
+  'Event Promotion', 'Holiday / Seasonal', 'Product Sale', 'Bundle Sale', 'Clearance / Closeout',
+  'New Product Launch', 'Brand Partner Promotion', 'Loyalty Program', 'Bucket Fill',
+  'Contractor / Pro Promotion', 'Store Services', 'Community & Giveaways', 'Customer Reviews & Feedback',
+  'Discount Program', 'Store Announcement', 'Now Hiring', "McCoy's App & Card",
 ];
+/** The old "Marketing Option" choices, still accepted so designs made with them keep opening. */
+const LEGACY_MARKETING_OPTIONS = ['Free Delivery','Google Reviews','Deer Corn/Mulch','Military Discount',"McCoy's App",'Loyalty Program','Stihl Tech & Servicing','Home Maintenance Checklist','Farm & Ranch FFA Discount','Raffle Related (Ex: BBQ Pit Raffle)','Customer Feedback Survey','Build-A-Bucket','Selling our Services',"McCoy's Card"];
 export function currentSeason(date = new Date()) {
   const month = date.getMonth();
   return month >= 2 && month <= 4 ? 'Spring' : month >= 5 && month <= 7 ? 'Summer' : month >= 8 && month <= 10 ? 'Fall' : 'Winter';
@@ -59,7 +61,7 @@ export function validateDeliverable(input: DeliverableInput): DeliverableInput {
       if (typeof value !== 'boolean') throw new Error('Online Ordering must be checked or unchecked.');
     } else {
       if (typeof value !== 'string') throw new Error(`${FIELDS[field]} must be text.`);
-      const options = field === 'marketingOption' ? MARKETING_OPTIONS.filter(o => o.formats.includes(format.id)).map(o => o.name) : OPTIONS[field as keyof typeof OPTIONS];
+      const options = field === 'marketingOption' ? [...PURPOSES, ...LEGACY_MARKETING_OPTIONS] : OPTIONS[field as keyof typeof OPTIONS];
       if (options && !options.includes(value)) throw new Error(`Choose a listed ${FIELDS[field]} option.`);
     }
     fields[field] = value;
@@ -117,7 +119,7 @@ export function describeDeliverable(input: DeliverableInput) {
   const add =(label: string, value: string) => { if (value) lines.push(`${label}: ${value}`); };
 
   add('Supporting Text', text('supportingText'));
-  add('Marketing Option', text('marketingOption'));
+  add('Purpose', text('marketingOption'));
   add('Product Name', text('productName'));
   add('SKU', text('sku'));
   add('Price', text('price'));

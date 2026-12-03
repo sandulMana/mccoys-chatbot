@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { FORMATS, FIELDS, OPTIONS, MARKETING_OPTIONS, DESIGN_STYLES, currentSeason, formatById, type DeliverableInput } from '@/lib/deliverables';
+import { FORMATS, FIELDS, OPTIONS, PURPOSES, DESIGN_STYLES, currentSeason, formatById, type DeliverableInput } from '@/lib/deliverables';
 
 function Dropdown({ id, value, options, onChange, optional = true }: { id: string; value: string; options: string[]; onChange: (value: string) => void; optional?: boolean }) {
   return <Select value={value || '__none'} onValueChange={v => onChange(v === '__none' ? '' : v)}>
@@ -165,7 +165,7 @@ export function DeliverableForm({ busy, onCreate, onSocial }: { busy: boolean; o
         <div className="grid gap-x-5 gap-y-5 sm:grid-cols-2">
           {format.fields.map(field => {
             const value = String(fields[field] ?? '');
-            const options = field === 'marketingOption' ? MARKETING_OPTIONS.filter(o => o.formats.includes(formatId)).map(o => o.name) : OPTIONS[field as keyof typeof OPTIONS];
+            const options = field === 'marketingOption' ? PURPOSES : OPTIONS[field as keyof typeof OPTIONS];
             if (field === 'onlineOrdering') return <div key={field} className="flex flex-col justify-center gap-3">
               <div className="flex items-center gap-2"><input id={field} type="checkbox" checked={fields[field] === true} onChange={e => set(field, e.target.checked)} className="h-4 w-4 accent-primary" /><Label htmlFor={field}>{FIELDS[field]}</Label></div>
               {websiteCheckbox}
