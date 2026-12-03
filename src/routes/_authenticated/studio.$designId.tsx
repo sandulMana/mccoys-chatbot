@@ -55,6 +55,24 @@ function DesignDetails({ firstMessage, status, versionLabel, updatedAt }: {
   );
 }
 
+/** Image links are signed for 1 hour; reuse one for up to 45 minutes. */
+const LINK_REUSE_MS = 45 * 60 * 1000;
+
+function keepImageLinks<T extends { versions: { id: string; image_path: string; url?: string; linkedAt?: number }[] }>(prev: T | undefined, next: T): T {
+  const now = Date.now();
+  const old = new Map((prev?.versions ?? []).map((v) => [v.id, v]));
+  return {
+    ...next,
+    versions: next.versions.map((v) => {
+      const before = old.get(v.id);
+      if (before?.url && before.image_path === v.image_path && before.linkedAt && now - before.linkedAt < LINK_REUSE_MS) {
+        return { ...v, url: before.url, linkedAt: before.linkedAt };
+      }
+      return { ...v, linkedAt: now };
+    }),
+  };
+}
+
 type Version = { id: string; version_number: number; url?: string; checks: { label: string; detail: string; passed: boolean }[] };
 
 function DesignPage() {
@@ -65,7 +83,14 @@ function DesignPage() {
   const send = useServerFn(sendToMarketing);
   const qc = useQueryClient();
   const key = ["design", designId];
-  const { data, isLoading } = useQuery({ queryKey: key, queryFn: () => fetchDesign({ data: { id: designId } }) });
+  const { data, isLoading } = useQuery({
+    queryKey: key,
+    // Every fetch signs fresh image links, and a new link makes the browser download the whole
+    // print-size PNG again. Keep each version's earlier link while it is still valid so switching
+    // between designs shows the image the browser already has.
+    queryFn: async () => keepImageLinks(qc.getQueryData(key), await fetchDesign({ data: { id: designId } })),
+    staleTime: 5 * 60 * 1000,
+  });
   const [selected, setSelected] = useState<number | null>(null);
   const [sendOpen, setSendOpen] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
