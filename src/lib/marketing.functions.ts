@@ -103,13 +103,40 @@ export const downloadMarketing = createServerFn({ method: 'POST' }).middleware([
   .handler(async ({ context, data }) => {
     const { data: row, error } = await context.supabase.from('marketing_submissions').select('*').eq('id', data.id).single();
     if (error || !row) throw new Error('Submission not found.');
-    const path = data.kind === 'psd' ? row.psd_path : row.png_path; // PDFs are generated from the PNG
-    let bytes = await downloadFlyerFile(context.supabase, path ?? row.png_path);
-    if (!path && data.kind === 'psd') { const { pngToPsd } = await import('./psd.server'); bytes = pngToPsd(bytes); }
+    const filename = `${row.title.replace(/[^a-z0-9-]/gi, '-')}-v${row.version_number}.${data.kind}`;
+    if (data.kind === 'psd') {
+      // Photoshop files are large, so the browser downloads them straight from storage through a
+      // short-lived link instead of through this server. The PSD is built from the PNG the first
+      // time and kept with the submission.
+      let psdPath = row.psd_path;
+      if (!psdPath) {
+        const { pngToPsd } = await import('./psd.server');
+        const psd = pngToPsd(await downloadFlyerFile(context.supabase, row.png_path));
+        psdPath = `marketing/${context.userId}/${row.id}/${crypto.randomUUID()}.psd`;
+        const { error: uploadError } = await context.supabase.storage.from('flyers').upload(psdPath, psd, { contentType: 'image/vnd.adobe.photoshop' });
+        if (uploadError) throw new Error(`Couldn't prepare the Photoshop file: ${uploadError.message}`);
+        // Remember it; if this fails the download still works and the file is rebuilt next time.
+        await context.supabase.from('marketing_submissions').update({ psd_path: psdPath }).eq('id', row.id).eq('png_path', row.png_path);
+      }
+      const url = await signedDownloadUrl(context.supabase, psdPath, filename);
+      if (!url) throw new Error("Couldn't create the Photoshop download link. Please try again.");
+      return { base64: null, url, filename };
+    }
+    let bytes = await downloadFlyerFile(context.supabase, row.png_path);
     if (data.kind === 'pdf') { const { pngToPdf } = await import('./pdf.server'); bytes = await pngToPdf(bytes); }
     const { Buffer } = await import('node:buffer');
-    return { base64: Buffer.from(bytes).toString('base64'), filename: `${row.title.replace(/[^a-z0-9-]/gi, '-')}-v${row.version_number}.${data.kind}` };
+    return { base64: Buffer.from(bytes).toString('base64'), url: null, filename };
   });
+
+/** A 10-minute link that downloads the file under `filename`, with the admin fallback for legacy files. */
+async function signedDownloadUrl(supabase: UserClient, path: string, filename: string): Promise<string | null> {
+  const own = await supabase.storage.from('flyers').createSignedUrl(path, 600, { download: filename });
+  if (own.data?.signedUrl) return own.data.signedUrl;
+  const admin = await adminClientIfConfigured();
+  if (!admin) return null;
+  const { data } = await admin.storage.from('flyers').createSignedUrl(path, 600, { download: filename });
+  return data?.signedUrl ?? null;
+}
 
 export const uploadMarketingRevision = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((input: FormData) => { if (!(input instanceof FormData)) throw new Error('Select your files.'); return input; })

@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { downloadMarketing, listManagerInbox, markInboxSeen } from '@/lib/marketing.functions';
 import { daysRemaining } from '@/lib/marketing-rules';
-import { saveBase64File } from '@/lib/download-file';
+import { saveDownload } from '@/lib/download-file';
 
 export const Route = createFileRoute('/_authenticated/studio/inbox')({
   head: () => ({ meta: [
@@ -32,7 +32,7 @@ function ApprovedInbox() {
     setBusyId(id + kind);
     try {
       const file = await downloadFn({ data: { id, kind } });
-      saveBase64File(file.base64, file.filename, kind === 'png' ? 'image/png' : 'application/pdf');
+      saveDownload(file, kind === 'png' ? 'image/png' : 'application/pdf');
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Download failed.'); }
     finally { setBusyId(null); }
   }

@@ -71,65 +71,31 @@ class ByteWriter {
   }
 }
 
-/** Converts a PNG to an editable Photoshop file: one layer with the full image. */
+/**
+ * Converts a PNG to a Photoshop file that opens as one editable image (Photoshop's "Background";
+ * double-click it to make it a normal layer).
+ *
+ * Kept small so it fits the server's memory and storage limits: the image is stored once (a
+ * separate layer copy would double the size), PackBits (RLE) compressed, and without an alpha
+ * channel when the design is fully opaque. A full-size flyer used to be ~70 MB; this is a fraction.
+ * The whole file is written into one buffer, compressing straight from the decoded pixels.
+ */
 export function pngToPsd(png: Uint8Array): Uint8Array {
   const img = decode(png);
-  const { width, height, channels } = img;
+  const { width, height, channels: srcCh } = img;
   const px = img.data;
   const wide = px instanceof Uint16Array;
+  const gray = srcCh < 3;
+  const hasAlphaSrc = srcCh === 2 || srcCh === 4;
+  const alphaAt = srcCh - 1;
   const sample = (i: number) => (wide ? (px[i] ?? 0) >>> 8 : px[i] ?? 0);
-  const n = width * height;
-  const r = new Uint8Array(n);
-  const g = new Uint8Array(n);
-  const b = new Uint8Array(n);
-  const a = new Uint8Array(n);
-  for (let i = 0; i < n; i++) {
-    const o = i * channels;
-    const gray = channels < 3;
-    r[i] = sample(o);
-    g[i] = gray ? sample(o) : sample(o + 1);
-    b[i] = gray ? sample(o) : sample(o + 2);
-    a[i] = channels === 4 ? sample(o + 3) : channels === 2 ? sample(o + 1) : 255;
+  let opaque = true;
+  if (hasAlphaSrc) {
+    for (let i = alphaAt; i < px.length; i += srcCh) if (sample(i) !== 255) { opaque = false; break; }
   }
-
-  // Layer record: one full-size layer holding the design.
-  const layer = new ByteWriter();
-  layer.i32(0);
-  layer.i32(0);
-  layer.i32(height);
-  layer.i32(width);
-  layer.u16(4);
-  for (const id of [0, 1, 2, -1]) {
-    layer.i16(id);
-    layer.u32(2 + n); // 2-byte compression marker + raw plane bytes
-  }
-  layer.ascii("8BIM");
-  layer.ascii("norm");
-  layer.u8(255); // opacity
-  layer.u8(0); // clipping
-  layer.u8(0); // flags
-  layer.u8(0); // filler
-  const extra = new ByteWriter();
-  extra.u32(0); // no layer mask
-  extra.u32(0); // default blending ranges
-  extra.pascal("Design", 4); // layer name
-  layer.u32(extra.length);
-  layer.bytes(extra.result());
-  for (const plane of [r, g, b, a]) {
-    layer.u16(0); // compression 0 = raw
-    layer.bytes(plane);
-  }
-
-  const layerInfo = new ByteWriter();
-  layerInfo.u16(1); // one layer
-  layerInfo.bytes(layer.result());
-  layerInfo.padTo(2);
-
-  const layerAndMask = new ByteWriter();
-  layerAndMask.u32(layerInfo.length);
-  layerAndMask.bytes(layerInfo.result());
-  layerAndMask.u32(0); // global layer mask info: none
-  layerAndMask.padTo(2);
+  const outCh = opaque ? 3 : 4;
+  /** Offset within a source pixel for output channel c (R, G, B, A). */
+  const srcOffset = (c: number) => (c === 3 ? alphaAt : gray ? 0 : c);
 
   const resources = new ByteWriter();
   // ResolutionInfo (0x03ED): 300 ppi, matching the deliverable specs (e.g. 1500 px = 5 in).
@@ -143,28 +109,72 @@ export function pngToPsd(png: Uint8Array): Uint8Array {
     resources.u16(1);
   }
 
-  const w = new ByteWriter();
-  w.ascii("8BPS"); // signature
-  w.u16(1); // version
-  w.u16(0);
-  w.u16(0);
-  w.u16(0); // 6 reserved bytes
-  w.u16(4); // channels
-  w.u32(height);
-  w.u32(width);
-  w.u16(8); // depth
-  w.u16(3); // RGB color mode
-  w.u32(0); // color mode data: none
-  w.u32(resources.length);
-  w.bytes(resources.result());
-  w.u32(layerAndMask.length);
-  w.bytes(layerAndMask.result());
-  w.u16(0); // merged image: raw compression
-  w.bytes(r);
-  w.bytes(g);
-  w.bytes(b);
-  w.bytes(a);
-  return w.result();
+  const head = new ByteWriter();
+  head.ascii("8BPS"); // signature
+  head.u16(1); // version
+  head.u16(0);
+  head.u16(0);
+  head.u16(0); // 6 reserved bytes
+  head.u16(outCh); // channels
+  head.u32(height);
+  head.u32(width);
+  head.u16(8); // depth
+  head.u16(3); // RGB color mode
+  head.u32(0); // color mode data: none
+  head.u32(resources.length);
+  head.bytes(resources.result());
+  head.u32(0); // layer & mask info: none (the image data below is the document)
+  head.u16(1); // image data: RLE (PackBits) compression
+  const header = head.result();
+
+  // One buffer sized for the worst case (PackBits adds at most 1 byte per 128); the row byte
+  // counts are filled in after each row is compressed.
+  const rows = height * outCh;
+  const countsAt = header.length;
+  let pos = countsAt + rows * 2;
+  const out = new Uint8Array(pos + rows * (width + Math.ceil(width / 128)));
+  out.set(header);
+  const view = new DataView(out.buffer);
+  const line = new Uint8Array(width);
+  for (let c = 0; c < outCh; c++) {
+    const off = srcOffset(c);
+    for (let y = 0; y < height; y++) {
+      const base = y * width * srcCh + off;
+      for (let x = 0; x < width; x++) line[x] = sample(base + x * srcCh);
+      const start = pos;
+      pos = packBits(line, out, pos);
+      view.setUint16(countsAt + (c * height + y) * 2, pos - start);
+    }
+  }
+  return out.subarray(0, pos);
+}
+
+/** PackBits-compresses one row into `out` at `pos`; returns the new end position. */
+function packBits(row: Uint8Array, out: Uint8Array, pos: number): number {
+  const n = row.length;
+  let i = 0;
+  while (i < n) {
+    // A run of 3+ equal bytes (up to 128) is stored as 2 bytes.
+    let run = 1;
+    while (i + run < n && run < 128 && row[i + run] === row[i]) run++;
+    if (run >= 3) {
+      out[pos++] = 257 - run; // -(run - 1) as a signed byte
+      out[pos++] = row[i]!;
+      i += run;
+      continue;
+    }
+    // Otherwise copy literal bytes until the next run of 3 (up to 128 literals).
+    const start = i;
+    while (i < n && i - start < 128) {
+      if (i + 2 < n && row[i] === row[i + 1] && row[i] === row[i + 2]) break;
+      i++;
+    }
+    const count = i - start;
+    out[pos++] = count - 1;
+    out.set(row.subarray(start, i), pos);
+    pos += count;
+  }
+  return pos;
 }
 
 /** Reads the flattened composite image of an 8-bit RGB/grayscale PSD and returns PNG bytes. */

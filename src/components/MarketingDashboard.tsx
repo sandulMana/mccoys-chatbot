@@ -11,7 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { listMarketing, reviewMarketing, downloadMarketing, uploadMarketingRevision, getMarketingAudit } from '@/lib/marketing.functions';
-import { saveBase64File } from '@/lib/download-file';
+import { saveDownload } from '@/lib/download-file';
 import { CHANGE_CATEGORIES, daysRemaining } from '@/lib/marketing-rules';
 import { AssetLibrary } from '@/components/AssetLibrary';
 import { ManagersView } from '@/components/ManagersView';
@@ -72,7 +72,7 @@ export function MarketingDashboard({ folder = 'inbox', designId }: { folder?: Fo
     try {
       for (const id of ids) {
         const file = await downloadFn({ data: { id, kind } });
-        saveBase64File(file.base64, file.filename, kind === 'png' ? 'image/png' : 'image/vnd.adobe.photoshop');
+        saveDownload(file, kind === 'png' ? 'image/png' : 'image/vnd.adobe.photoshop');
       }
       if (kind === 'psd') toast.success('Photoshop file downloaded. Open it in Photoshop on your computer.');
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Download failed.'); }
