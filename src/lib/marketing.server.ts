@@ -1,6 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
-import { pngToPsd } from './psd.server';
 
 export async function submitMarketingSnapshot(sb: SupabaseClient<Database>, input: {
   designId: string; versionId: string; userId: string; email: string; name: string; title: string;
@@ -12,17 +11,16 @@ export async function submitMarketingSnapshot(sb: SupabaseClient<Database>, inpu
   const id = crypto.randomUUID();
   const prefix = `marketing/${input.userId}/${id}`;
   const pngPath = `${prefix}/original.png`;
-  const psdPath = `${prefix}/original.psd`;
   const pngUpload = await sb.storage.from('flyers').upload(pngPath, input.png, { contentType: 'image/png' });
   if (pngUpload.error) throw new Error(pngUpload.error.message);
-  const psdUpload = await sb.storage.from('flyers').upload(psdPath, pngToPsd(input.png), { contentType: 'image/vnd.adobe.photoshop' });
-  if (psdUpload.error) { await sb.storage.from('flyers').remove([pngPath]); throw new Error(psdUpload.error.message); }
+  // No PSD is stored: an uncompressed PSD of a full-size flyer is ~70 MB, which crashed the server
+  // (502) and exceeds the storage upload limit. downloadMarketing builds the PSD from the PNG on request.
   const { error } = await sb.from('marketing_submissions').insert({
     id, design_id: input.designId, version_id: input.versionId, submitted_by: input.userId, sender_email: input.email, sender_name: input.name,
-    title: input.title, version_number: input.versionNumber, png_path: pngPath, psd_path: psdPath,
+    title: input.title, version_number: input.versionNumber, png_path: pngPath, psd_path: null,
     checks: input.checks ?? [], needed_by: input.neededBy, uses: input.uses,
   });
-  if (error) { await sb.storage.from('flyers').remove([pngPath, psdPath]); throw new Error(error.message); }
+  if (error) { await sb.storage.from('flyers').remove([pngPath]); throw new Error(error.message); }
   await sb.from('marketing_audit_events').insert({ submission_id: id, actor_id: input.userId, action: 'submitted' });
   return id;
 }

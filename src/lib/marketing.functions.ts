@@ -135,15 +135,11 @@ export const uploadMarketingRevision = createServerFn({ method: 'POST' }).middle
         finalPng = fitDeliverableImage(pngBytes, format.width, format.height);
       }
     }
-    const { pngToPsd } = await import('./psd.server');
-    const psdBytes = pngToPsd(finalPng);
-    const paths: Record<'png' | 'psd', string> = { png: '', psd: '' };
-    for (const [kind, bytes] of [['png', finalPng], ['psd', psdBytes]] as const) {
-      paths[kind] = `marketing/${context.userId}/${id}/${crypto.randomUUID()}.${kind}`;
-      const { error: uploadError } = await context.supabase.storage.from('flyers').upload(paths[kind], bytes, { contentType: kind === 'png' ? 'image/png' : 'image/vnd.adobe.photoshop' });
-      if (uploadError) throw new Error(uploadError.message);
-    }
-    const { error: updateError } = await context.supabase.from('marketing_submissions').update({ png_path: paths.png, psd_path: paths.psd, version_number: row.version_number + 1, checks: [] }).eq('id', id);
+    // Only the PNG is stored; the PSD is built on request when downloaded (a stored full-size PSD is ~70 MB).
+    const pngPath = `marketing/${context.userId}/${id}/${crypto.randomUUID()}.png`;
+    const { error: uploadError } = await context.supabase.storage.from('flyers').upload(pngPath, finalPng, { contentType: 'image/png' });
+    if (uploadError) throw new Error(uploadError.message);
+    const { error: updateError } = await context.supabase.from('marketing_submissions').update({ png_path: pngPath, psd_path: null, version_number: row.version_number + 1, checks: [] }).eq('id', id);
     if (updateError) throw new Error(updateError.message);
     await context.supabase.from('marketing_audit_events').insert({ submission_id: id, actor_id: context.userId, action: 'edited version uploaded' });
     return { ok: true };
