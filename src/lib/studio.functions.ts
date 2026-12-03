@@ -1,5 +1,4 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { PHOTO_CATEGORY_PREFIX, decodePhotoMeta } from "./photos.functions";
@@ -184,10 +183,9 @@ export const generateVersion = createServerFn({ method: "POST" })
     }));
     const libraryPhotos = chosen.filter((c): c is NonNullable<typeof c> => c !== null);
 
-    const origin = new URL(getRequest().url).origin;
-    const logoRes = await fetch(`${origin}/mccoys-logo.png`);
-    if (!logoRes.ok) throw new Error("Logo file missing");
-    const logo = new Blob([await logoRes.arrayBuffer()], { type: "image/png" });
+    // Bundled into the server, so it also works in Lovable's private Preview.
+    const { getLogo } = await import("./logo.server");
+    const logo = getLogo();
     // Optional photo the manager uploaded with the request; kept for every later edit too.
     const photoPath = deliverable?.fields["photoPath"];
     let photo: Blob | undefined;
