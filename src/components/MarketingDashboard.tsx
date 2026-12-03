@@ -61,7 +61,8 @@ export function MarketingDashboard({ folder = 'inbox', designId }: { folder?: Fo
   const { data: audit = [] } = useQuery({ queryKey: ['marketing-audit', designId], queryFn: () => auditFn({ data: { id: designId ?? '' } }), enabled: Boolean(designId) });
   const decision = useMutation({
     mutationFn: (input: Parameters<typeof reviewFn>[0]) => reviewFn(input),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['marketing'] }); qc.invalidateQueries({ queryKey: ['marketing-audit'] }); setSelected([]); setFlagIds([]); setDeleteIds([]); toast.success('Review updated.'); },
+    onSuccess: (result) => { qc.invalidateQueries({ queryKey: ['marketing'] }); qc.invalidateQueries({ queryKey: ['marketing-audit'] }); setSelected([]); setFlagIds([]); setDeleteIds([]); toast.success('Review updated.');
+      if (result.emailFailed) toast.warning(`Approved, but ${result.emailFailed === 1 ? "the manager's email" : `${result.emailFailed} managers' emails`} couldn't be sent. The design is still in their Approved Inbox.`); },
     onError: (e: Error) => toast.error(e.message),
   });
   function act(ids: string[], action: 'approved') { decision.mutate({ data: { ids, action } }); }

@@ -1,5 +1,6 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
+import { getRequest } from '@tanstack/react-start/server';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { validateReviewFile } from './marketing-rules';
 import { readDeliverable, formatById } from './deliverables';
@@ -56,6 +57,7 @@ export const getMarketingAudit = createServerFn({ method: 'GET' }).middleware([r
 export const reviewMarketing = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((input: { ids: string[]; action: 'approved' | 'needs_changes' | 'delete'; notes?: string; categories?: string[] }) => z.object({ ids: z.array(z.string().uuid()).min(1).max(100), action: z.enum(['approved','needs_changes','delete']), notes: z.string().max(2000).default(''), categories: z.array(z.string().max(50)).max(6).default([]) }).parse(input))
   .handler(async ({ context, data }) => {
+    const toEmail: Database['public']['Tables']['marketing_submissions']['Row'][] = [];
     for (const id of data.ids) {
       const { data: row, error } = await context.supabase.from('marketing_submissions').select('*').eq('id', id).single();
       if (error || !row) throw new Error('Submission not found.');
@@ -67,10 +69,34 @@ export const reviewMarketing = createServerFn({ method: 'POST' }).middleware([re
         if (updateError) throw new Error(updateError.message);
         const { error: auditError } = await context.supabase.from('marketing_audit_events').insert({ submission_id: id, actor_id: context.userId, action: data.action, notes: [data.categories.join(', '), data.notes].filter(Boolean).join(' — ') });
         if (auditError) throw new Error(auditError.message);
+        if (data.action === 'approved' && row.status !== 'approved') toEmail.push(row);
       }
     }
-    return { ok: true };
+    // Email each manager that their design was approved. A failed email never undoes the approval.
+    let emailFailed = 0;
+    const { gmailConfigured, sendGmail } = await import('./gmail.server');
+    if (toEmail.length && gmailConfigured()) {
+      const { approvalEmail } = await import('./approval-email');
+      const inboxUrl = `${appOrigin()}/studio/inbox`;
+      for (const row of toEmail) {
+        try {
+          await sendGmail(approvalEmail({ to: row.sender_email, managerName: row.sender_name, designTitle: row.title, versionNumber: row.version_number, inboxUrl, notes: data.notes }));
+          await context.supabase.from('marketing_audit_events').insert({ submission_id: row.id, actor_id: context.userId, action: 'approval email sent', notes: row.sender_email });
+        } catch (e) {
+          emailFailed++;
+          console.error('Approval email failed', row.id, e instanceof Error ? e.message : e);
+        }
+      }
+    }
+    return { ok: true, emailFailed };
   });
+
+/** The site's own address for links in emails: APP_URL if set, else the address this request came to. */
+function appOrigin() {
+  const configured = process.env['APP_URL']?.replace(/\/+$/, '');
+  if (configured) return configured;
+  try { return new URL(getRequest().url).origin; } catch { return 'https://mccoyschatbot.lovable.app'; }
+}
 
 export const downloadMarketing = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((input: { id: string; kind: 'png' | 'psd' | 'pdf' }) => z.object({ id: z.string().uuid(), kind: z.enum(['png','psd','pdf']) }).parse(input))
