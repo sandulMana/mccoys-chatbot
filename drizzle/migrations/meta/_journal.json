@@ -64,13 +64,6 @@
       "when": 1796300000001,
       "tag": "0008_apply_pending_submission_sender_name",
       "breakpoints": true
-    },
-    {
-      "idx": 9,
-      "version": "7",
-      "when": 1796400000000,
-      "tag": "0009_photo_library",
-      "breakpoints": true
     }
   ]
 }

@@ -51,45 +51,6 @@ export type Database = {
         }
         Relationships: []
       }
-      photo_library: {
-        Row: {
-          category: string
-          created_at: string
-          description: string
-          file_name: string
-          file_path: string
-          height: number
-          id: string
-          tags: string[]
-          uploaded_by: string
-          width: number
-        }
-        Insert: {
-          category?: string
-          created_at?: string
-          description?: string
-          file_name: string
-          file_path: string
-          height?: number
-          id?: string
-          tags?: string[]
-          uploaded_by: string
-          width?: number
-        }
-        Update: {
-          category?: string
-          created_at?: string
-          description?: string
-          file_name?: string
-          file_path?: string
-          height?: number
-          id?: string
-          tags?: string[]
-          uploaded_by?: string
-          width?: number
-        }
-        Relationships: []
-      }
       design_messages: {
         Row: {
           adjustments: NonNullable<Json>

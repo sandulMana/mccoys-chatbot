@@ -23,6 +23,8 @@ export const listAssets = createServerFn({ method: "GET" })
     const { data, error } = await context.supabase
       .from("asset_library")
       .select("*")
+      // Photo Library photos share this table (category "photo:…"); they aren't assets.
+      .not("category", "like", "photo:%")
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
     return Promise.all(

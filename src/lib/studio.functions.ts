@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { PHOTO_CATEGORY_PREFIX, decodePhotoMeta } from "./photos.functions";
 import { serializeDeliverable, validateDeliverable, readDeliverable, describeDeliverable, formatById, type DeliverableInput } from './deliverables';
 
 
@@ -160,8 +161,13 @@ export const generateVersion = createServerFn({ method: "POST" })
     // Photo Library catalog (descriptions only) for the AI to choose from. Any error (for example
     // before the library migration is applied) just means no library photos are offered.
     const { data: libraryRows } = await supabase
-      .from("photo_library").select("id,category,description,tags,file_path").neq("description", "").limit(300);
-    const library = libraryRows ?? [];
+      .from("asset_library").select("id,category,title,file_path").like("category", `${PHOTO_CATEGORY_PREFIX}%`).limit(300);
+    const library = (libraryRows ?? [])
+      .map((r) => {
+        const meta = decodePhotoMeta(r.title);
+        return { id: r.id, category: r.category.slice(PHOTO_CATEGORY_PREFIX.length), description: meta.d, tags: meta.t, file_path: r.file_path };
+      })
+      .filter((r) => r.description); // the AI can only judge described photos
     const photoPathField = deliverable?.fields["photoPath"];
     const plan = await planFlyer(
       msgs.map((m: any) => ({ role: m.role, content: readDeliverable(m.content) ? describeDeliverable(readDeliverable(m.content) as DeliverableInput) : m.content })),
