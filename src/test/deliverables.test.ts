@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { decode, encode } from 'fast-png';
 import { FORMATS, OPTIONS, MARKETING_OPTIONS, currentSeason, serializeDeliverable, readDeliverable, validateDeliverable, describeDeliverable } from '@/lib/deliverables';
 import { fitDeliverableImage } from '@/lib/deliverable-image.server';
+import { addDisclaimerFooter } from '@/lib/disclaimer-footer.server';
 
 const fieldLists = [
   ['store-flyers', ['supportingText','marketingOption','dateDuration','time','location','sponsor','sku','productName','price','season','setting','onlineOrdering']],
@@ -94,5 +95,16 @@ describe('Deliverable template rules', () => {
     const png = decode(fitDeliverableImage(bytes, 1500, 1500));
     expect([png.width,png.height]).toEqual([1500,1500]);
     expect(Array.from(png.data.slice(0,3))).toEqual([0,88,61]);
+  });
+  it.each(FORMATS)('$name gets the disclaimer footer at the exact print size', f => {
+    const bytes = encode({ width: 4, height: 4, channels: 3, depth: 8, data: new Uint8Array(48).map((_, i) => [0,88,61][i % 3]!) });
+    const png = decode(addDisclaimerFooter(bytes, f.width, f.height));
+    expect([png.width, png.height]).toEqual([f.width, f.height]);
+    // Footer takes the green of the design's bottom edge and carries white text in its middle row.
+    const band = Math.max(24, Math.round(Math.min(f.width, f.height) * 0.035));
+    const row = f.height - Math.ceil(band / 2);
+    const pixels = Array.from({ length: f.width }, (_, x) => Array.from(png.data.slice((row * f.width + x) * 3, (row * f.width + x) * 3 + 3)));
+    expect(pixels[0]).toEqual([0,88,61]);
+    expect(pixels.some(p => p[0]! > 200 && p[1]! > 200 && p[2]! > 200)).toBe(true);
   });
 });

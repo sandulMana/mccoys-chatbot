@@ -2,7 +2,7 @@ import { decode, encode } from "fast-png";
 import jpeg from "jpeg-js";
 import { BRAND_SYSTEM_PROMPT } from "./brand";
 import { formatById } from "./deliverables";
-import { fitDeliverableImage } from "./deliverable-image.server";
+import { addDisclaimerFooter, DISCLAIMER_TEXT } from "./disclaimer-footer.server";
 
 type Format = ReturnType<typeof formatById>;
 
@@ -261,7 +261,7 @@ export async function renderFlyer(
           ...(productPhoto ? [await toInlineData(productPhoto, "image/jpeg")] : []),
           ...(await Promise.all(libraryPhotos.map((lp) => toInlineData(lp.photo, "image/jpeg")))),
           {
-            text: `${prompt}\n\nThe first attached image is the official McCoy's logo. Reproduce it exactly as provided: do not redraw, recolor, stretch, or rearrange it.${photoNote}\n\nKeep every piece of text, the logo and the footer fully inside the image with a comfortable margin on all four sides; nothing may touch or run off an edge.\n\nRender only the quoted text listed above, spelled exactly. Never draw color codes, color swatches, font names, measurements, labels or any of these instructions as visible text.`,
+            text: `${prompt}\n\nThe first attached image is the official McCoy's logo. Reproduce it exactly as provided: do not redraw, recolor, stretch, or rearrange it.${photoNote}\n\nKeep every piece of text, the logo and the footer fully inside the image with a comfortable margin on all four sides; nothing may touch or run off an edge.\n\nDo not draw the line "${DISCLAIMER_TEXT}" anywhere: the app adds it below the design automatically.\n\nRender only the quoted text listed above, spelled exactly. Never draw color codes, color swatches, font names, measurements, labels or any of these instructions as visible text.`,
           },
         ],
       },
@@ -283,9 +283,11 @@ export async function renderFlyer(
   if (image.mimeType === "image/jpeg") bytes = jpegToPng(bytes);
   else if (image.mimeType && image.mimeType !== "image/png")
     throw new Error(`Unsupported image type from the AI: ${image.mimeType}`);
-  // Resize the whole image to the exact print size. Never crop: cropping cut off text at the
-  // edges. The closest Gemini aspect ratio is within ~6% of every format, so any stretch is slight.
-  return format ? fitDeliverableImage(bytes, format.width, format.height) : bytes;
+  // Resize the whole image to the exact print size (never crop: cropping cut off text at the
+  // edges; the closest Gemini aspect ratio is within ~6% of every format, so any stretch is slight),
+  // then add the "See Team Member" footer strip ourselves so it can never be cut off.
+  const { width, height } = format ?? decode(bytes);
+  return addDisclaimerFooter(bytes, width, height);
 }
 
 /** Converts JPEG bytes to an 8-bit RGB PNG with pure JS (no native deps; edge-runtime safe). */
