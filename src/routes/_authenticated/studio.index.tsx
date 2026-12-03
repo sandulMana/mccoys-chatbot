@@ -3,7 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { toast } from "sonner";
 import { FileText } from "lucide-react";
-import { createDesign, uploadDesignPhoto } from "@/lib/studio.functions";
+import { createDesign, submitSocialPost, uploadDesignPhoto } from "@/lib/studio.functions";
 import { DeliverableForm } from "@/components/DeliverableForm";
 import type { DeliverableInput } from "@/lib/deliverables";
 import { BrandKit } from "@/components/BrandKit";
@@ -23,6 +23,7 @@ export const Route = createFileRoute("/_authenticated/studio/")({
 function NewDesign() {
   const create = useServerFn(createDesign);
   const uploadPhoto = useServerFn(uploadDesignPhoto);
+  const sendSocial = useServerFn(submitSocialPost);
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
 
@@ -43,11 +44,25 @@ function NewDesign() {
     }
   }
 
+  async function social(image: File) {
+    setBusy(true);
+    try {
+      const form = new FormData();
+      form.set("image", image);
+      const { id } = await sendSocial({ data: form });
+      toast.success("Sent to Marketing for review.");
+      navigate({ to: "/studio/$designId", params: { designId: id } });
+    } catch (e: any) {
+      toast.error(e.message);
+      setBusy(false);
+    }
+  }
+
   return (
     <>
       <section className="flex min-w-0 flex-1 flex-col items-center overflow-y-auto px-5 py-8 lg:px-8">
         <div className="mb-7 w-full max-w-3xl"><h1 className="text-4xl text-primary">New Design</h1></div>
-        <DeliverableForm busy={busy} onCreate={start} />
+        <DeliverableForm busy={busy} onCreate={start} onSocial={social} />
       </section>
       <aside className="hidden w-80 shrink-0 space-y-5 overflow-y-auto border-l bg-card p-6 xl:block">
         <h2 className="text-3xl text-primary">Live preview</h2>

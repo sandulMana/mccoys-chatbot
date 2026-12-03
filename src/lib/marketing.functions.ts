@@ -65,11 +65,12 @@ export const reviewMarketing = createServerFn({ method: 'POST' }).middleware([re
         const { purgeMarketingSubmission } = await import('./marketing-cleanup.server');
         await purgeMarketingSubmission(row.id);
       } else {
+        if (row.status === 'approved') throw new Error('Approved designs are final. They can only be deleted.');
         const { error: updateError } = await context.supabase.from('marketing_submissions').update({ status: data.action, notes: data.notes, change_categories: data.categories, ...(data.action === 'approved' ? { manager_seen_at: null } : {}) }).eq('id', id);
         if (updateError) throw new Error(updateError.message);
         const { error: auditError } = await context.supabase.from('marketing_audit_events').insert({ submission_id: id, actor_id: context.userId, action: data.action, notes: [data.categories.join(', '), data.notes].filter(Boolean).join(' — ') });
         if (auditError) throw new Error(auditError.message);
-        if (data.action === 'approved' && row.status !== 'approved') toEmail.push(row);
+        if (data.action === 'approved') toEmail.push(row);
       }
     }
     // Email each manager that their design was approved. A failed email never undoes the approval.
@@ -144,6 +145,7 @@ export const uploadMarketingRevision = createServerFn({ method: 'POST' }).middle
     const id = z.string().uuid().parse(data.get('id'));
     const { data: row, error } = await context.supabase.from('marketing_submissions').select('*').eq('id', id).single();
     if (error || !row) throw new Error('Submission not found.');
+    if (row.status === 'approved') throw new Error('Approved designs are final. They can only be deleted.');
     const pngFile = data.get('png');
     if (!(pngFile instanceof Blob)) throw new Error('Select a PNG or PDF file.');
     const pngBytes = new Uint8Array(await pngFile.arrayBuffer());

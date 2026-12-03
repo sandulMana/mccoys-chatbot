@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { PHOTO_CATEGORY_PREFIX, decodePhotoMeta } from "./photos.functions";
-import { serializeDeliverable, validateDeliverable, readDeliverable, describeDeliverable, formatById, type DeliverableInput } from './deliverables';
+import { serializeDeliverable, validateDeliverable, readDeliverable, describeDeliverable, formatById, SOCIAL_UPLOAD_MESSAGE, type DeliverableInput } from "./deliverables";
 
 
 async function signed(supabase: any, path: string) {
@@ -262,4 +262,70 @@ export const sendToMarketing = createServerFn({ method: "POST" })
       .eq("id", data.designId);
     if (error) throw new Error(error.message);
     return { ok: true };
+  });
+
+export const SOCIAL_MAX_BYTES = 20 * 1024 * 1024;
+
+/**
+ * Social Media posts skip the design form: the manager uploads one finished image and it goes
+ * straight to Marketing for review, as version 1 of a design that is already sent.
+ */
+export const submitSocialPost = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: FormData) => { if (!(input instanceof FormData)) throw new Error("Choose an image."); return input; })
+  .handler(async ({ data, context }) => {
+    const { supabase, userId, claims } = context;
+    const file = data.get("image");
+    if (!(file instanceof File) || file.size === 0) throw new Error("Choose an image.");
+    if (file.size > SOCIAL_MAX_BYTES) throw new Error("Images must be 20 MB or smaller.");
+    const raw = new Uint8Array(await file.arrayBuffer());
+    // Marketing's downloads (PNG, PSD, PDF) are all made from a PNG, so JPGs are converted.
+    let png: Uint8Array;
+    if (file.type === "image/png") {
+      const { decode } = await import("fast-png");
+      try { decode(raw); } catch { throw new Error("That PNG could not be read. Please export it again."); }
+      png = raw;
+    } else if (file.type === "image/jpeg") {
+      const [{ default: jpeg }, { encode }] = await Promise.all([import("jpeg-js"), import("fast-png")]);
+      let img;
+      try { img = jpeg.decode(raw, { useTArray: true, formatAsRGBA: false, maxMemoryUsageInMB: 512 }); }
+      catch { throw new Error("That JPG could not be read. Please export it again."); }
+      png = encode({ width: img.width, height: img.height, data: img.data, channels: 3, depth: 8 });
+    } else throw new Error("Upload a PNG or JPG image.");
+
+    const name = String(data.get("title") ?? "").trim() || file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").trim();
+    const title = (name || "Social Media post").slice(0, 120);
+    const { data: design, error } = await supabase.from("designs").insert({ user_id: userId, title }).select("id").single();
+    if (error) throw new Error(error.message);
+    const path = `${userId}/${design.id}/v1-${Date.now()}.png`;
+    try {
+      const up = await supabase.storage.from("flyers").upload(path, png, { contentType: "image/png" });
+      if (up.error) throw new Error(up.error.message);
+      const { data: version, error: ve } = await supabase.from("design_versions")
+        .insert({ design_id: design.id, user_id: userId, version_number: 1, image_path: path, checks: [] }).select("id").single();
+      if (ve) throw new Error(ve.message);
+      // An assistant message, so the design page does not start generating a new version.
+      const { error: me } = await supabase.from("design_messages")
+        .insert({ design_id: design.id, user_id: userId, role: "assistant", content: SOCIAL_UPLOAD_MESSAGE });
+      if (me) throw new Error(me.message);
+
+      const meta = (claims as { user_metadata?: Record<string, unknown> }).user_metadata ?? {};
+      const { submitMarketingSnapshot } = await import("./marketing.server");
+      await submitMarketingSnapshot(supabase, {
+        designId: design.id, versionId: version.id, userId, email: (claims.email as string | undefined) ?? "",
+        name: String(meta["full_name"] ?? meta["name"] ?? "").trim(), title, versionNumber: 1, png, checks: [],
+        neededBy: "", uses: "Social media",
+      });
+      const now = new Date().toISOString();
+      const { error: se } = await supabase.from("designs").update({ status: "sent", sent_at: now, updated_at: now }).eq("id", design.id);
+      if (se) throw new Error(se.message);
+    } catch (e) {
+      // Don't leave a half-made draft behind if the upload or submission failed.
+      await supabase.from("design_messages").delete().eq("design_id", design.id);
+      await supabase.from("design_versions").delete().eq("design_id", design.id);
+      await supabase.storage.from("flyers").remove([path]);
+      await supabase.from("designs").delete().eq("id", design.id);
+      throw e;
+    }
+    return { id: design.id as string };
   });

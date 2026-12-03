@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { AlertTriangle, Check, CheckCircle2, Loader2 } from "lucide-react";
 import { addPrompt, generateVersion, getDesign, sendToMarketing } from "@/lib/studio.functions";
 import { Composer } from "@/components/Composer";
-import { formatById, readDeliverable } from "@/lib/deliverables";
+import { formatById, readDeliverable, SOCIAL_UPLOAD_MESSAGE } from "@/lib/deliverables";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,7 +29,7 @@ function DesignDetails({ firstMessage, status, versionLabel, updatedAt }: {
   firstMessage?: string; status?: string; versionLabel: string; updatedAt?: string;
 }) {
   const request = readDeliverable(firstMessage);
-  const format = request ? formatById(request.formatId) : undefined;
+  const format = request ? formatById(request.formatId) : firstMessage === SOCIAL_UPLOAD_MESSAGE ? formatById("social-media") : undefined;
   const updated = updatedAt
     ? new Date(updatedAt).toLocaleString("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })
     : "—";
@@ -227,7 +227,7 @@ function DesignPage() {
           <div ref={bottom} />
         </div>
 
-        <div className="border-t bg-background px-6 pt-4 pb-3">
+        {messages[0]?.content !== SOCIAL_UPLOAD_MESSAGE && <div className="border-t bg-background px-6 pt-4 pb-3">
           <Composer
             onSend={onSend}
             disabled={busy}
@@ -236,7 +236,7 @@ function DesignPage() {
           <p className="mt-2 text-center text-xs text-muted-foreground">
             Brand Studio follows McCoy's Primary Logo & Guidelines. Off-brand requests are adjusted automatically.
           </p>
-        </div>
+        </div>}
       </section>
 
       <aside className="flex w-[26rem] shrink-0 flex-col gap-5 overflow-y-auto border-l bg-card p-6">

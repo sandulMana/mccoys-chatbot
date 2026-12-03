@@ -150,3 +150,5 @@ export function describeDeliverable(input: DeliverableInput) {
   lines.push('', 'Only the details listed above may appear on the design. Leave off anything not listed (no invented dates, hours, websites, online ordering, SKUs, sponsors, addresses or phone numbers).');
   return lines.join('\n');
 }
+/** First message of a Social Media post the manager uploaded themselves (no AI design). */
+export const SOCIAL_UPLOAD_MESSAGE = 'Social Media post uploaded and sent to Marketing for review.';

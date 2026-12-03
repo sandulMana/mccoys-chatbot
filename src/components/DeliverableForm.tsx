@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ImageUp, Loader2, Sparkles, X } from 'lucide-react';
+import { ImageUp, Loader2, Send, Sparkles, X } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -74,7 +74,47 @@ function PhotoField({ photo, onChange }: { photo: File | null; onChange: (file: 
   </div>;
 }
 
-export function DeliverableForm({ busy, onCreate }: { busy: boolean; onCreate: (input: DeliverableInput, photo: File | null) => void }) {
+const SOCIAL_MAX_MB = 20;
+
+/** Social Media: no form, just one finished image sent straight to Marketing for review. */
+function SocialUpload({ busy, onSubmit }: { busy: boolean; onSubmit: (image: File) => void }) {
+  const [image, setImage] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
+  function pick(file: File | null) {
+    if (!file) return;
+    if (!['image/jpeg', 'image/png'].includes(file.type)) { toast.error('Upload a PNG or JPG image.'); return; }
+    if (file.size > SOCIAL_MAX_MB * 1024 * 1024) { toast.error(`Images must be ${SOCIAL_MAX_MB} MB or smaller.`); return; }
+    setImage(file);
+  }
+  useEffect(() => {
+    if (!image) { setPreview(null); return; }
+    const url = URL.createObjectURL(image);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [image]);
+  return <div className="space-y-4">
+    {image && preview
+      ? <div className="space-y-3 rounded-lg border bg-card p-3">
+          <img src={preview} alt="Selected post" className="mx-auto max-h-96 rounded object-contain" />
+          <div className="flex items-center gap-3"><span className="min-w-0 flex-1 truncate text-sm">{image.name}</span>
+            <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => setImage(null)} aria-label="Remove image"><X /> Remove</Button></div>
+        </div>
+      : <label htmlFor="social-image"
+          onDragOver={e => { e.preventDefault(); setDragging(true); }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={e => { e.preventDefault(); setDragging(false); pick(e.dataTransfer.files?.[0] ?? null); }}
+          className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed px-4 py-16 text-center transition-colors ${dragging ? 'border-primary bg-accent' : 'border-border bg-card hover:border-primary hover:bg-accent'}`}>
+          <ImageUp className="size-10 text-primary" />
+          <span className="text-base font-semibold">Upload your post <span className="font-normal text-muted-foreground">or drag it here</span></span>
+          <span className="text-xs text-muted-foreground">PNG or JPG · up to {SOCIAL_MAX_MB} MB</span>
+          <input id="social-image" type="file" accept="image/png,image/jpeg" className="sr-only" disabled={busy} onChange={e => { pick(e.target.files?.[0] ?? null); e.target.value = ''; }} />
+        </label>}
+    <Button type="button" size="lg" disabled={busy || !image} onClick={() => image && onSubmit(image)} className="w-full sm:w-auto">{busy ? <Loader2 className="animate-spin" /> : <Send />} Send for review</Button>
+  </div>;
+}
+
+export function DeliverableForm({ busy, onCreate, onSocial }: { busy: boolean; onCreate: (input: DeliverableInput, photo: File | null) => void; onSocial: (image: File) => void }) {
   const [photo, setPhoto] = useState<File | null>(null);
   // Kept outside `fields` so it survives switching formats.
   const [designStyle, setDesignStyle] = useState<string>(DESIGN_STYLES[0]);
@@ -94,16 +134,18 @@ export function DeliverableForm({ busy, onCreate }: { busy: boolean; onCreate: (
   function text(key: string, label: string, type = 'text') {
     return <div className="min-w-0 space-y-2" key={key}><Label htmlFor={key}>{label}</Label><Input id={key} type={type} value={String(fields[key] ?? '')} onChange={e => set(key, e.target.value)} maxLength={1000} placeholder={PLACEHOLDERS[key]} /></div>;
   }
+  const formatPicker = <div className="grid gap-5 sm:grid-cols-2">
+    <div className="space-y-2"><Label htmlFor="format">Format</Label><Dropdown id="format" value={format.name} options={FORMATS.map(f => f.name)} onChange={changeFormat} optional={false} /></div>
+    <div className="flex items-end pb-2 text-sm text-muted-foreground">{format.id === 'social-media' ? 'Upload a finished post for Marketing to review' : format.size}</div>
+  </div>;
+  if (format.id === 'social-media') return <div className="w-full max-w-3xl space-y-6"><fieldset disabled={busy}>{formatPicker}</fieldset><SocialUpload busy={busy} onSubmit={onSocial} /></div>;
   return <form className="w-full max-w-3xl space-y-6" onSubmit={e => {
     e.preventDefault();
     const allowed = Object.fromEntries(Object.entries(fields).filter(([key]) => key !== 'season' || format.fields.includes('season')));
     onCreate({ formatId, headline, fields: { ...allowed, designStyle } }, photo);
   }}>
     <fieldset disabled={busy} className="space-y-6">
-      <div className="grid gap-5 sm:grid-cols-2">
-        <div className="space-y-2"><Label htmlFor="format">Format</Label><Dropdown id="format" value={format.name} options={FORMATS.map(f => f.name)} onChange={changeFormat} optional={false} /></div>
-        <div className="flex items-end pb-2 text-sm text-muted-foreground">{format.size}</div>
-      </div>
+      {formatPicker}
       <div className="space-y-2">
         <Label>Design Style</Label>
         <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Design Style">
